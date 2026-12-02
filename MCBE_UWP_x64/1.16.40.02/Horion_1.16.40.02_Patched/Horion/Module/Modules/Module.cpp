@@ -15,7 +15,7 @@ IModule::IModule(int key, Category c, const char* tooltip) {
 	this->ModulePos = vec2_t(0.f, 0.f);
 }
 
-void IModule::registerFloatSetting(std::string name, float* floatPtr, float defaultValue, float minValue, float maxValue) {
+SettingEntry* IModule::registerFloatSetting(std::string name, float* floatPtr, float defaultValue, float minValue, float maxValue) {
 #ifdef DEBUG
 	if (minValue > maxValue)
 		__debugbreak();  // Minimum value is bigger than maximum value
@@ -41,12 +41,13 @@ void IModule::registerFloatSetting(std::string name, float* floatPtr, float defa
 	maxVal->_float = maxValue;
 	setting->maxValue = maxVal;
 
-	strcpy_s(setting->name, 19, name.c_str());  // Name
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());  // Name
 
 	settings.push_back(setting);  // Add to list
+	return setting;
 }
 
-void IModule::registerIntSetting(std::string name, int* intPtr, int defaultValue, int minValue, int maxValue) {
+SettingEntry* IModule::registerIntSetting(std::string name, int* intPtr, int defaultValue, int minValue, int maxValue) {
 #ifdef DEBUG
 	if (minValue > maxValue)
 		__debugbreak();  // Minimum value is bigger than maximum value
@@ -72,12 +73,13 @@ void IModule::registerIntSetting(std::string name, int* intPtr, int defaultValue
 	setting->maxValue = maxVal;
 
 	// Name
-	strcpy_s(setting->name, 19, name.c_str());
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());
 
 	settings.push_back(setting);  // Add to list
+	return setting;
 }
 
-void IModule::registerBoolSetting(std::string name, bool* boolPtr, bool defaultValue) {
+SettingEntry* IModule::registerBoolSetting(std::string name, bool* boolPtr, bool defaultValue) {
 	SettingEntry* setting = new SettingEntry();
 	setting->valueType = ValueType::BOOL_T;
 
@@ -87,14 +89,101 @@ void IModule::registerBoolSetting(std::string name, bool* boolPtr, bool defaultV
 	defaultVal->_bool = defaultValue;
 	setting->defaultValue = defaultVal;
 
-	strcpy_s(setting->name, 19, name.c_str());  // Name
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());  // Name
 
 	settings.push_back(setting);  // Add to list
+	return setting;
+}
+
+SettingEntry* IModule::registerButtonSetting(std::string name, bool* boolPtr) {
+	SettingEntry* setting = new SettingEntry();
+	setting->valueType = ValueType::BUTTON_T;
+	setting->value = reinterpret_cast<SettingValue*>(boolPtr);
+
+	SettingValue* defaultVal = new SettingValue();
+	defaultVal->_bool = false;
+	setting->defaultValue = defaultVal;
+
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());
+	settings.push_back(setting);
+	return setting;
+}
+
+void IModule::registerSeparatorSetting(std::string name) {
+	SettingEntry* setting = new SettingEntry();
+	setting->valueType = ValueType::SEPARATOR_T;
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());
+	settings.push_back(setting);
+}
+
+SettingEntry* IModule::registerModeSetting(std::string name, int* intPtr, const char* const* labels, int count, int defaultValue) {
+	if (labels == nullptr || count <= 0)
+		return nullptr;
+	if (count > 4)
+		count = 4;
+
+	SettingEntry* setting = new SettingEntry();
+	setting->valueType = ValueType::MODE_T;
+	setting->value = reinterpret_cast<SettingValue*>(intPtr);
+
+	SettingValue* defaultVal = new SettingValue();
+	defaultVal->_int = defaultValue;
+	setting->defaultValue = defaultVal;
+
+	SettingValue* minVal = new SettingValue();
+	minVal->_int = 0;
+	setting->minValue = minVal;
+
+	SettingValue* maxVal = new SettingValue();
+	maxVal->_int = count - 1;
+	setting->maxValue = maxVal;
+
+	setting->modeCount = count;
+	for (int i = 0; i < count; i++)
+		setting->modeLabels[i] = labels[i];
+
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());
+	settings.push_back(setting);
+	return setting;
+}
+
+SettingEntry* IModule::registerTextSetting(std::string name, std::string* textPtr, const std::string& defaultValue) {
+	SettingEntry* setting = new SettingEntry();
+	setting->valueType = ValueType::TEXT_T;
+
+	// Unlike the numeric settings, the value is not a pointer to the module field:
+	// SettingValue::text is a std::string* stored inside a heap SettingValue.
+	SettingValue* value = new SettingValue();
+	value->text = textPtr;
+	setting->value = value;
+
+	SettingValue* defaultVal = new SettingValue();
+	defaultVal->text = new std::string(defaultValue);
+	setting->defaultValue = defaultVal;
+
+	strcpy_s(setting->name, sizeof(setting->name), name.c_str());
+
+	settings.push_back(setting);
+	return setting;
 }
 
 IModule::~IModule() {
 	for (auto it = this->settings.begin(); it != this->settings.end(); it++) {
-		delete *it;
+		SettingEntry* setting = *it;
+		// Numeric settings point at the module's own fields; only text settings own
+		// their SettingValue and default string.
+		if (setting->valueType == ValueType::TEXT_T) {
+			if (setting->defaultValue != nullptr) {
+				delete setting->defaultValue->text;
+				delete setting->defaultValue;
+			}
+			delete setting->value;
+		} else {
+			delete setting->defaultValue;
+		}
+		delete setting->minValue;
+		delete setting->maxValue;
+		delete setting;
 	}
 	this->settings.clear();
 }
@@ -172,11 +261,19 @@ void IModule::onLoadConfig(void* confVoid) {
 					case ValueType::INT_T:
 						sett->value->_int = value.get<int>();
 						break;
+					case ValueType::MODE_T:
+						sett->value->_int = value.get<int>();
+						break;
 					case ValueType::BOOL_T:
 						sett->value->_bool = value.get<bool>();
 						break;
 					case ValueType::TEXT_T:
-						sett->value->text = new std::string(value.get<std::string>());
+						if (sett->value->text != nullptr)
+							*sett->value->text = value.get<std::string>();
+						break;
+					// UI-only entries carry no persisted value.
+					case ValueType::BUTTON_T:
+					case ValueType::SEPARATOR_T:
 						break;
 					}
 					sett->makeSureTheValueIsAGoodBoiAndTheUserHasntScrewedWithIt();
@@ -215,11 +312,18 @@ void IModule::onSaveConfig(void* confVoid) {
 		case ValueType::INT_T:
 			obj.emplace(sett->name, sett->value->_int);
 			break;
+		case ValueType::MODE_T:
+			obj.emplace(sett->name, sett->value->_int);
+			break;
 		case ValueType::BOOL_T:
 			obj.emplace(sett->name, sett->value->_bool);
 			break;
 		case ValueType::TEXT_T:
 			obj.emplace(sett->name, *sett->value->text);
+			break;
+		// Buttons are one-shot actions and separators have no state.
+		case ValueType::BUTTON_T:
+		case ValueType::SEPARATOR_T:
 			break;
 		}
 	}
@@ -284,6 +388,8 @@ void SettingEntry::makeSureTheValueIsAGoodBoiAndTheUserHasntScrewedWithIt() {
 	switch (valueType) {
 		case ValueType::TEXT_T:
 		case ValueType::BOOL_T:
+		case ValueType::BUTTON_T:
+		case ValueType::SEPARATOR_T:
 			break;
 		case ValueType::INT64_T:
 			value->int64 = std::max(minValue->int64, std::min(maxValue->int64, value->int64));
@@ -295,6 +401,7 @@ void SettingEntry::makeSureTheValueIsAGoodBoiAndTheUserHasntScrewedWithIt() {
 			value->_float = std::max(minValue->_float, std::min(maxValue->_float, value->_float));
 			break;
 		case ValueType::INT_T:
+		case ValueType::MODE_T:
 			value->_int = std::max(minValue->_int, std::min(maxValue->_int, value->_int));
 			break;
 		default:

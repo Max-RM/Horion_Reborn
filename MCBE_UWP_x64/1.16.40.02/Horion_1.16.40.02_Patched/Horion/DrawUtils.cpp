@@ -27,6 +27,28 @@ C_TexturePtr* texturePtr = nullptr;
 static MaterialPtr* uiMaterial = nullptr;
 static MaterialPtr* entityFlatStaticMaterial = nullptr;
 
+// Vertical clip used by scrollable UI (the ClickGui module list). Primitives
+// that lie completely outside the band are dropped, so a scrolled list can
+// extend past the window without painting over the rest of the screen. It is
+// inactive by default, so every other renderer is unaffected.
+static bool g_clipActive = false;
+static float g_clipTop = 0.f;
+static float g_clipBottom = 0.f;
+
+void DrawUtils::setClipRect(float top, float bottom) {
+	g_clipActive = bottom > top;
+	g_clipTop = top;
+	g_clipBottom = bottom;
+}
+
+void DrawUtils::clearClipRect() {
+	g_clipActive = false;
+}
+
+static inline bool clipSkip(float top, float bottom) {
+	return g_clipActive && (bottom <= g_clipTop || top >= g_clipBottom);
+}
+
 tess_vertex_t tess_vertex = reinterpret_cast<tess_vertex_t>(FindSignature("48 8B C4 48 89 78 ?? 55 48 8D 68"));
 tess_end_t tess_end = reinterpret_cast<tess_end_t>(FindSignature("40 53 56 57 48 81 EC ?? ?? ?? ?? 48 C7 44 24 ?? FE FF FF FF 49 8B F0 48 8B DA 48 8B F9"));
 mce__VertexFormat__disableHalfFloats_t mce__VertexFormat__disableHalfFloats = reinterpret_cast<mce__VertexFormat__disableHalfFloats_t>(FindSignature("48 83 EC 28 4C 8B C9 C7 81 ?? ?? ?? ?? ?? ?? ?? ?? C6 81 ?? ?? ?? ?? ?? C6 81 ?? ?? ?? ?? ?? C6 81"));
@@ -155,6 +177,11 @@ void DrawUtils::drawTriangle(vec2_t p1, vec2_t p2, vec2_t p3) {
 
 
 void DrawUtils::drawQuad(vec2_t p1, vec2_t p2, vec2_t p3, vec2_t p4) {
+	const float minY = fminf(fminf(p1.y, p2.y), fminf(p3.y, p4.y));
+	const float maxY = fmaxf(fmaxf(p1.y, p2.y), fmaxf(p3.y, p4.y));
+	if (clipSkip(minY, maxY))
+		return;
+
 	DrawUtils::tess__begin(tesselator, 1, 4);
 
 	tess_vertex(tesselator, p1.x, p1.y, 0);
@@ -166,6 +193,9 @@ void DrawUtils::drawQuad(vec2_t p1, vec2_t p2, vec2_t p3, vec2_t p4) {
 }
 
 void DrawUtils::drawLine(vec2_t start, vec2_t end, float lineWidth) {
+	if (clipSkip(fminf(start.y, end.y) - lineWidth, fmaxf(start.y, end.y) + lineWidth))
+		return;
+
 	float modX = 0 - (start.y - end.y);
 	float modY = start.x - end.x;
 
@@ -190,6 +220,9 @@ void DrawUtils::drawLine(vec2_t start, vec2_t end, float lineWidth) {
 }
 
 void DrawUtils::drawText(vec2_t pos, std::string* textStr, MC_Color color, float textSize, float alpha, Fonts font) {
+	if (clipSkip(pos.y - 2.f, pos.y + (textSize * 12.f) + 2.f))
+		return;
+
 	TextHolder text(*textStr);
 	C_Font* fontPtr = getFont(font);
 	static uintptr_t caretMeasureData = 0xFFFFFFFF;

@@ -28,7 +28,9 @@ struct ClickWindow {
 	const char* name;
 	std::map<unsigned int, std::shared_ptr<ClickModule>> moduleMap;
 
-	int yOffset = 0;
+	// Pixel offset of the module list. 0 shows the top; larger values scroll
+	// into tall modules so their last settings stay reachable.
+	float scrollY = 0;
 };
 
 class ClickGui {
@@ -80,6 +82,7 @@ public:
 	static void render();
 	static void onKeyUpdate(int key, bool isDown);
 	static void onMouseClickUpdate(int key, bool isDown);
+	static void onClose();
 	static void onWheelScroll(bool direction); // true = up, false = down
 	static void onLoadConfig(void* confVoid);
 	static void onSaveConfig(void* confVoid);

@@ -64,6 +64,20 @@ bool GameData::isKeyDown(int key) {
 	// key0 00 00 00 key1 00 00 00 key2 00 00 00 ...
 	return *reinterpret_cast<bool*>(g_Data.gameModule->ptrBase + keyMapOffset + ((uintptr_t)key * 0x4));
 }
+
+// Writes the game's own key state. Used to swallow keys that are being typed
+// into a text field so they do not also trigger hotbar slots or module binds.
+void GameData::setKeyDown(int key, bool down) {
+	static uintptr_t keyMapOffset = 0x0;
+	if (keyMapOffset == 0x0) {
+		uintptr_t sigOffset = FindSignature("48 8D 0D ?? ?? ?? ?? 89 1C 81 48");
+		if (sigOffset == 0x0)
+			return;
+		int offset = *reinterpret_cast<int*>((sigOffset + 3));
+		keyMapOffset = sigOffset - g_Data.gameModule->ptrBase + offset + 7;
+	}
+	*reinterpret_cast<bool*>(g_Data.gameModule->ptrBase + keyMapOffset + ((uintptr_t)key * 0x4)) = down;
+}
 bool GameData::isKeyPressed(int key) {
 	if (isKeyDown(key)) {
 		while (isKeyDown(key))

@@ -18,21 +18,55 @@ static const char* s_modeNames[] = {
 
 AutoCordsTest::AutoCordsTest()
 	: IModule(0, Category::WORLD, "Auto coordinates helper for command blocks") {
-	registerBoolSetting("SetBlock", &modeSetBlock, modeSetBlock);
-	registerBoolSetting("Fill", &modeFill, modeFill);
-	registerBoolSetting("Clone", &modeClone, modeClone);
+	registerBoolSetting("SetBlock", &modeSetBlock, modeSetBlock)->onChange = [this]() { setModeFromConsole(Mode::SetBlock); };
+	registerBoolSetting("Fill", &modeFill, modeFill)->onChange = [this]() { setModeFromConsole(Mode::Fill); };
+	registerBoolSetting("Clone", &modeClone, modeClone)->onChange = [this]() { setModeFromConsole(Mode::Clone); };
 
-	// Indented clone submodes (must be right after Clone)
-	registerBoolSetting("~ filtered", &cloneMaskFiltered, cloneMaskFiltered);
-	registerBoolSetting("~ masked", &cloneMaskMasked, cloneMaskMasked);
-	registerBoolSetting("~ replace", &cloneMaskReplace, cloneMaskReplace);
+	// Clone submodes are only drawn while Clone is the active mode; the move
+	// submodes additionally need one of the mask modes, same as the x86 port.
+	auto cloneMode = [this]() { return modeClone; };
+	auto cloneMaskChosen = [this]() {
+		return modeClone && (cloneMaskFiltered || cloneMaskMasked || cloneMaskReplace);
+	};
 
-	registerBoolSetting("  ~ force", &cloneMoveForce, cloneMoveForce);
-	registerBoolSetting("  ~ move", &cloneMoveMove, cloneMoveMove);
-	registerBoolSetting("  ~ normal", &cloneMoveNormal, cloneMoveNormal);
+	// Indented clone submodes (must be right after Clone). onChange keeps the
+	// checkboxes mutually exclusive immediately, even while the module is off.
+	SettingEntry* maskFiltered = registerBoolSetting("~ filtered", &cloneMaskFiltered, cloneMaskFiltered);
+	SettingEntry* maskMasked = registerBoolSetting("~ masked", &cloneMaskMasked, cloneMaskMasked);
+	SettingEntry* maskReplace = registerBoolSetting("~ replace", &cloneMaskReplace, cloneMaskReplace);
+	maskFiltered->visibleWhen = cloneMode;
+	maskMasked->visibleWhen = cloneMode;
+	maskReplace->visibleWhen = cloneMode;
+	{
+		auto maskChanged = [this]() {
+			setCloneMaskFromConsole(cloneMaskFiltered ? "filtered"
+			                                          : (cloneMaskMasked ? "masked"
+			                                                             : (cloneMaskReplace ? "replace" : "")));
+		};
+		maskFiltered->onChange = maskChanged;
+		maskMasked->onChange = maskChanged;
+		maskReplace->onChange = maskChanged;
+	}
 
-	registerBoolSetting("TickingArea", &modeTickingArea, modeTickingArea);
-	registerBoolSetting("TestForBlocks", &modeTestForBlocks, modeTestForBlocks);
+	SettingEntry* moveForce = registerBoolSetting("  ~ force", &cloneMoveForce, cloneMoveForce);
+	SettingEntry* moveMove = registerBoolSetting("  ~ move", &cloneMoveMove, cloneMoveMove);
+	SettingEntry* moveNormal = registerBoolSetting("  ~ normal", &cloneMoveNormal, cloneMoveNormal);
+	moveForce->visibleWhen = cloneMaskChosen;
+	moveMove->visibleWhen = cloneMaskChosen;
+	moveNormal->visibleWhen = cloneMaskChosen;
+	{
+		auto moveChanged = [this]() {
+			setCloneMoveFromConsole(cloneMoveForce ? "force"
+			                                       : (cloneMoveMove ? "move"
+			                                                        : (cloneMoveNormal ? "normal" : "")));
+		};
+		moveForce->onChange = moveChanged;
+		moveMove->onChange = moveChanged;
+		moveNormal->onChange = moveChanged;
+	}
+
+	registerBoolSetting("TickingArea", &modeTickingArea, modeTickingArea)->onChange = [this]() { setModeFromConsole(Mode::TickingArea); };
+	registerBoolSetting("TestForBlocks", &modeTestForBlocks, modeTestForBlocks)->onChange = [this]() { setModeFromConsole(Mode::TestForBlocks); };
 
 	// Visual separator between mode group and behavior group
     //registerBoolSetting("--------------------------------------------------", &separatorModes, separatorModes);
@@ -354,6 +388,16 @@ void AutoCordsTest::setModeFromConsole(Mode m) {
 	prevModeTickingArea = modeTickingArea;
 	prevModeTestForBlocks = modeTestForBlocks;
 	currentMode = m;
+
+	// Leaving Clone also clears its submodes, so they do not reappear stale
+	// the next time Clone is selected.
+	if (m != Mode::Clone) {
+		cloneMaskFiltered = cloneMaskMasked = cloneMaskReplace = false;
+		cloneMoveForce = cloneMoveMove = cloneMoveNormal = false;
+		prevCloneMaskFiltered = prevCloneMaskMasked = prevCloneMaskReplace = false;
+		prevCloneMoveForce = prevCloneMoveMove = prevCloneMoveNormal = false;
+	}
+
 	resetSelection();
 }
 

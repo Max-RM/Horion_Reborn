@@ -42,6 +42,7 @@ void ModuleManager::initModules() {
 		this->moduleList.push_back(std::shared_ptr<IModule>(new Blink()));
 		this->moduleList.push_back(std::shared_ptr<IModule>(new Nuker()));
 		this->moduleList.push_back(std::shared_ptr<IModule>(new InstaBreak()));
+		this->moduleList.push_back(std::shared_ptr<IModule>(new AutoBuilder()));
 		this->moduleList.push_back(std::shared_ptr<IModule>(new AutoCordsTest()));
 		this->moduleList.push_back(std::shared_ptr<IModule>(new NoPacket()));
 		this->moduleList.push_back(std::shared_ptr<IModule>(new Speed()));

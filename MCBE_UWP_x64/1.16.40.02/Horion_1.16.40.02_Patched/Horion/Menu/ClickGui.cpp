@@ -1,7 +1,9 @@
 #include "ClickGui.h"
 
+#include "../Module/Modules/AutoBuilder.h"
 #include "../Scripting/ScriptManager.h"
 #include "../../Utils/Logger.h"
+#include "../../Utils/Utils.h"
 #include <Windows.h>
 
 #include "../../Utils/Json.hpp"
@@ -38,6 +40,7 @@ static constexpr float paddingRight = 13.5f;
 static constexpr float crossSize = textHeight / 2.f;
 static constexpr float crossWidth = 0.3f;
 static constexpr float backgroundAlpha = 1;
+static constexpr float SCROLL_STEP = 20.0f;  // pixels per mouse-wheel notch
 static const MC_Color selectedModuleColor = MC_Color(28, 107, 201);
 static const MC_Color moduleColor = MC_Color(13, 29, 48);
 
@@ -45,6 +48,87 @@ float currentYOffset = 0;
 float currentXOffset = 0;
 
 int timesRendered = 0;
+
+// ClickGui text settings. Only one field can be edited at a time; the buffer is
+// committed to the module's std::string on Enter, on focus loss or when the GUI closes.
+static SettingEntry* activeTextSetting = nullptr;
+static std::string textEditBuffer;
+static vec4_t activeTextFieldRect = vec4_t(0, 0, 0, 0);
+
+static char textKeyToChar(int key, bool shift) {
+	if (key >= 'A' && key <= 'Z')
+		return shift ? (char)key : (char)(key - 'A' + 'a');
+
+	if (key >= '0' && key <= '9') {
+		if (!shift)
+			return (char)key;
+		static const char* shiftedDigits = ")!@#$%^&*(";
+		return shiftedDigits[key - '0'];
+	}
+
+	switch (key) {
+	case VK_SPACE:      return ' ';
+	case VK_OEM_MINUS:  return shift ? '_' : '-';
+	case VK_OEM_PLUS:   return shift ? '+' : '=';
+	case VK_OEM_4:      return shift ? '{' : '[';
+	case VK_OEM_6:      return shift ? '}' : ']';
+	case VK_OEM_5:      return shift ? '|' : '\\';
+	case VK_OEM_1:      return shift ? ':' : ';';
+	case VK_OEM_7:      return shift ? '"' : '\'';
+	case VK_OEM_COMMA:  return shift ? '<' : ',';
+	case VK_OEM_PERIOD: return shift ? '>' : '.';
+	case VK_OEM_2:      return shift ? '?' : '/';
+	case VK_OEM_3:      return shift ? '~' : '`';
+	default:            return 0;
+	}
+}
+
+static void commitActiveTextSetting() {
+	if (activeTextSetting != nullptr && activeTextSetting->value != nullptr && activeTextSetting->value->text != nullptr)
+		*activeTextSetting->value->text = textEditBuffer;
+	activeTextSetting = nullptr;
+	textEditBuffer.clear();
+	activeTextFieldRect = vec4_t(0, 0, 0, 0);
+}
+
+static void handleTextEditKey(int key) {
+	if (activeTextSetting == nullptr)
+		return;
+
+	if (key == VK_RETURN) {
+		commitActiveTextSetting();
+		return;
+	}
+	if (key == VK_ESCAPE) {
+		// Keep what was typed, then close the GUI in the same press so the
+		// value is never lost when the player hides the ClickGui.
+		commitActiveTextSetting();
+		auto clickGuiMod = moduleMgr->getModule<ClickGuiMod>();
+		if (clickGuiMod != nullptr)
+			clickGuiMod->setEnabled(false);
+		return;
+	}
+	if (key == VK_BACK) {
+		if (!textEditBuffer.empty())
+			textEditBuffer.pop_back();
+		return;
+	}
+	if (key == 'V' && GameData::isKeyDown(VK_CONTROL)) {
+		std::string clip = Utils::getClipboardText();
+		for (char c : clip) {
+			if (textEditBuffer.size() >= 256)
+				break;
+			if (c >= 0x20 && c < 0x7F)
+				textEditBuffer.push_back(c);
+		}
+		return;
+	}
+
+	bool shift = GameData::isKeyDown(VK_SHIFT);
+	char c = textKeyToChar(key, shift);
+	if (c != 0 && textEditBuffer.size() < 256)
+		textEditBuffer.push_back(c);
+}
 
 void ClickGui::getModuleListByCategory(Category category, std::vector<std::shared_ptr<IModule>>* modList) {
 	auto lock = moduleMgr->lockModuleList();
@@ -185,7 +269,7 @@ void ClickGui::renderCategory(Category category) {
 		if (ourWindow->isExtended) {
 			ourWindow->animation *= 0.85f;
 			if (ourWindow->animation < 0.001f) {
-				ourWindow->yOffset = 0; // reset scroll
+				ourWindow->scrollY = 0; // reset scroll
 				ourWindow->isInAnimation = false;
 			}
 				
@@ -197,29 +281,39 @@ void ClickGui::renderCategory(Category category) {
 	}
 
 	currentYOffset += textHeight + (textPadding * 2);
+
+	// Pixel scrolling: the list is shifted up by scrollY and everything that
+	// leaves the visible band is clipped, so the bottom of a module taller
+	// than the screen can be reached. Module-index scrolling used to jump over
+	// such a module entirely.
+	const float contentTop = currentYOffset;
+	const float viewBottom = g_Data.getGuiData()->heightGame - 5.f;
+	if (!ourWindow->isInAnimation)
+		currentYOffset -= ourWindow->scrollY;
+
+	// Hit testing only counts inside the visible band, so clipped rows cannot
+	// be clicked through.
+	vec2_t hitPos = mousePos;
+	if (mousePos.y < contentTop || mousePos.y > viewBottom)
+		hitPos.y = -100000.f;
+
 	// Loop through Modules to display em
 	if (ourWindow->isExtended || ourWindow->isInAnimation) {
 		if (ourWindow->isInAnimation) {
 			currentYOffset -= ourWindow->animation * moduleList.size() * (textHeight + (textPadding * 2));
 		}
 
-		bool overflowing = false;
 		const float cutoffHeight = roundf(g_Data.getGuiData()->heightGame * 0.90f) + 0.5f /*fix flickering related to rounding errors*/;
 		int moduleIndex = 0;
+		DrawUtils::setClipRect(contentTop, viewBottom);
 		for (auto& mod : moduleList) {
 			moduleIndex++;
-			if (moduleIndex < ourWindow->yOffset)
-				continue;
-			float probableYOffset = (moduleIndex - ourWindow->yOffset) * (textHeight + (textPadding * 2));
-			
+			float probableYOffset = (moduleIndex - 1) * (textHeight + (textPadding * 2));
+
 			if (ourWindow->isInAnimation) { // Estimate, we don't know about module settings yet
 				if (probableYOffset > cutoffHeight) {
-					overflowing = true;
 					break;
 				}
-			}else if ((currentYOffset - ourWindow->pos.y) > cutoffHeight || currentYOffset > g_Data.getGuiData()->heightGame - 5) {
-				overflowing = true;
-				break;
 			}
 
 			std::string textStr = mod->getModuleName();
@@ -233,11 +327,12 @@ void ClickGui::renderCategory(Category category) {
 				xEnd,
 				currentYOffset + textHeight + (textPadding * 2));
 
-			bool allowRender = currentYOffset >= categoryHeaderYOffset;
+			// Layout always runs; the clip decides what is actually visible.
+			const bool allowRender = true;
 
 			// Background
 			if (allowRender) {
-				if (!ourWindow->isInAnimation && !isDragging && rectPos.contains(&mousePos)) {  // Is the Mouse hovering above us?
+				if (!ourWindow->isInAnimation && !isDragging && rectPos.contains(&hitPos)) {  // Is the Mouse hovering above us?
 					DrawUtils::fillRectangle(rectPos, selectedModuleColor, backgroundAlpha);
 					std::string tooltip = mod->getTooltip();
 					static auto clickGuiMod = moduleMgr->getModule<ClickGuiMod>();
@@ -261,7 +356,7 @@ void ClickGui::renderCategory(Category category) {
 				std::vector<SettingEntry*>* settings = mod->getSettings();
 				if (settings->size() > 2 && allowRender) {
 					std::shared_ptr<ClickModule> clickMod = getClickModule(ourWindow, mod->getRawModuleName());
-					if (rectPos.contains(&mousePos) && shouldToggleRightClick && !ourWindow->isInAnimation) {
+					if (rectPos.contains(&hitPos) && shouldToggleRightClick && !ourWindow->isInAnimation) {
 						shouldToggleRightClick = false;
 						clickMod->isExtended = !clickMod->isExtended;
 					}
@@ -278,6 +373,10 @@ void ClickGui::renderCategory(Category category) {
 						for (auto setting : *settings) {
 								if (strcmp(setting->name, "enabled") == 0 || strcmp(setting->name, "keybind") == 0)
 								continue;
+							// Mode-dependent settings stay registered (config keeps
+							// working) but are not drawn unless their mode is active.
+							if (setting->visibleWhen && !setting->visibleWhen())
+								continue;
 
 							vec2_t textPos = vec2_t(
 								currentXOffset + textPadding + 5,
@@ -290,12 +389,131 @@ void ClickGui::renderCategory(Category category) {
 								xEnd,
 								0);
 
-							if ((currentYOffset - ourWindow->pos.y) > cutoffHeight) {
-								overflowing = true;
-								break;
-							}
-
 							switch (setting->valueType) {
+							case ValueType::SEPARATOR_T: {
+								// Non-interactive blue divider with the section title.
+								const float rowH = textHeight + (textPadding * 2);
+								rectPos.w = currentYOffset + rowH;
+								DrawUtils::fillRectangle(rectPos, MC_Color(28, 107, 201), 0.35f);
+								DrawUtils::fillRectangle(
+								    vec4_t(currentXOffset, currentYOffset, xEnd, currentYOffset + 1.f),
+								    selectedModuleColor, 1.f);
+
+								std::string label = setting->name;
+								windowSize->x = fmax(windowSize->x, DrawUtils::getTextWidth(&label, textSize) + 16);
+								vec2_t labelPos = vec2_t(
+								    currentXOffset + textPadding + 5,
+								    currentYOffset + textPadding + 1.f);
+								DrawUtils::drawText(labelPos, &label, MC_Color(225, 238, 255), textSize);
+								currentYOffset += rowH;
+							} break;
+							case ValueType::BUTTON_T: {
+								// Action button. The blue fill animates down after a press.
+								// Extra vertical padding keeps the label inside the frame.
+								const float rowH = textHeight + (textPadding * 6);
+								rectPos.w = currentYOffset + rowH;
+								DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
+
+								vec4_t button = vec4_t(
+								    currentXOffset + 5,
+								    currentYOffset + 2,
+								    xEnd - textPadding,
+								    currentYOffset + rowH - 2);
+								const bool hovered = button.contains(&hitPos);
+
+								float press = setting->buttonPress;
+								press = press > 0.001f ? press * 0.86f : 0.f;
+								if (press < 0.001f)
+									press = 0.f;
+								setting->buttonPress = press;
+
+								DrawUtils::drawRectangle(button,
+								                         hovered ? MC_Color(210, 228, 255) : MC_Color(140, 165, 200),
+								                         1.f, 0.6f);
+								if (press > 0.f) {
+									vec4_t fill = vec4_t(button.x, button.y,
+									                     button.x + (button.z - button.x) * press, button.w);
+									DrawUtils::fillRectangle(fill, selectedModuleColor, backgroundAlpha);
+									DrawUtils::drawRectangle(button, selectedModuleColor, 1.f, 1.f);
+								}
+
+								std::string label = setting->name;
+								if (!label.empty())
+									label[0] = (char)toupper((unsigned char)label[0]);
+								const float labelWidth = DrawUtils::getTextWidth(&label, textSize);
+								windowSize->x = fmax(windowSize->x, labelWidth + 16);
+								vec2_t labelPos = vec2_t(
+								    button.x + ((button.z - button.x) - labelWidth) * 0.5f,
+								    button.y + (((button.w - button.y) - textHeight) * 0.5f));
+								DrawUtils::drawText(labelPos, &label, MC_Color(255, 255, 255), textSize);
+
+								if (hovered && shouldToggleLeftClick && !ourWindow->isInAnimation) {
+									shouldToggleLeftClick = false;
+									setting->value->_bool = true;
+									setting->buttonPress = 1.f;
+								}
+
+								currentYOffset += rowH;
+							} break;
+							case ValueType::MODE_T: {
+								// Compact vertical list of mutually exclusive modes. Every
+								// row uses the normal setting background, so there is no
+								// wide segmented bar and the window stays narrow.
+								const int count = setting->modeCount > 0 ? setting->modeCount : 1;
+								const int active = setting->value->_int;
+								const float rowH = textHeight + (textPadding * 2);
+
+								// Title row ("Mode:")
+								rectPos.w = currentYOffset + rowH;
+								DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
+
+								std::string label = setting->name;
+								label += ':';
+								windowSize->x = fmax(windowSize->x, DrawUtils::getTextWidth(&label, textSize) + 16);
+								DrawUtils::drawText(
+								    vec2_t(currentXOffset + textPadding + 5, currentYOffset + textPadding),
+								    &label, MC_Color(1.f, 1.f, 1.f), textSize);
+								currentYOffset += rowH;
+
+								for (int i = 0; i < count; i++) {
+									rectPos.y = currentYOffset;
+									rectPos.w = currentYOffset + rowH;
+									DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
+
+									vec4_t row = vec4_t(currentXOffset, currentYOffset, xEnd,
+									                    currentYOffset + rowH);
+									const bool hovered = row.contains(&hitPos);
+									const bool isActive = active == i;
+
+									// Small radio/checkbox marker on the left.
+									vec4_t marker = vec4_t(
+									    textPos.x + textPadding,
+									    currentYOffset + textPadding,
+									    textPos.x + textPadding + textHeight - (textPadding * 2),
+									    currentYOffset + textPadding + textHeight - (textPadding * 2));
+									DrawUtils::drawRectangle(marker, MC_Color(255, 255, 255),
+									                         hovered ? 1.f : 0.8f, 0.5f);
+									if (isActive)
+										DrawUtils::fillRectangle(marker, selectedModuleColor, 1.f);
+
+									std::string modeLabel =
+									    setting->modeLabels[i] != nullptr ? setting->modeLabels[i] : "";
+									const float labelWidth = DrawUtils::getTextWidth(&modeLabel, textSize);
+									windowSize->x = fmax(windowSize->x, labelWidth + textHeight + 20.f);
+									vec2_t modePos = vec2_t(marker.z + 5.f, currentYOffset + textPadding);
+									DrawUtils::drawText(
+									    modePos, &modeLabel,
+									    isActive ? MC_Color(255, 255, 255) : MC_Color(190, 205, 225),
+									    textSize);
+
+									if (hovered && shouldToggleLeftClick && !ourWindow->isInAnimation) {
+										shouldToggleLeftClick = false;
+										setting->value->_int = i;
+									}
+
+									currentYOffset += rowH;
+								}
+							} break;
 							case ValueType::BOOL_T: {
 								rectPos.w = currentYOffset + textHeight + (textPadding * 2);
 								DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
@@ -305,12 +523,14 @@ void ClickGui::renderCategory(Category category) {
 									xEnd - textPadding,
 									textPos.y + textHeight - textPadding);
 
-								bool isFocused = selectableSurface.contains(&mousePos);
+								bool isFocused = selectableSurface.contains(&hitPos);
 								// Logic
 								{
 									if (isFocused && shouldToggleLeftClick && !ourWindow->isInAnimation) {
 										shouldToggleLeftClick = false;
 										setting->value->_bool = !setting->value->_bool;
+										if (setting->onChange)
+											setting->onChange();
 									}
 								}
 								// Checkbox
@@ -365,10 +585,6 @@ void ClickGui::renderCategory(Category category) {
 									DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
 								}
 
-								if ((currentYOffset - ourWindow->pos.y) > cutoffHeight) {
-									overflowing = true;
-									break;
-								}
 								// Slider
 								{
 									vec4_t rect = vec4_t(
@@ -382,7 +598,7 @@ void ClickGui::renderCategory(Category category) {
 										rectPos.y = currentYOffset;
 										rectPos.w += textHeight + (textPadding * 2);
 										// Background
-										const bool areWeFocused = rect.contains(&mousePos);
+										const bool areWeFocused = rect.contains(&hitPos);
 
 										DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);              // Background
 										DrawUtils::drawRectangle(rect, MC_Color(1.0f, 1.0f, 1.0f), 1.f, backgroundAlpha);  // Slider background
@@ -460,10 +676,6 @@ void ClickGui::renderCategory(Category category) {
 									rectPos.w = currentYOffset;
 									DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
 								}
-								if ((currentYOffset - ourWindow->pos.y) > (g_Data.getGuiData()->heightGame * 0.75)) {
-									overflowing = true;
-									break;
-								}
 								// Slider
 								{
 									vec4_t rect = vec4_t(
@@ -477,7 +689,7 @@ void ClickGui::renderCategory(Category category) {
 										rectPos.y = currentYOffset;
 										rectPos.w += textHeight + (textPadding * 2);
 										// Background
-										const bool areWeFocused = rect.contains(&mousePos);
+										const bool areWeFocused = rect.contains(&hitPos);
 
 										DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);              // Background
 										DrawUtils::drawRectangle(rect, MC_Color(1.0f, 1.0f, 1.0f), 1.f, backgroundAlpha);  // Slider background
@@ -537,6 +749,120 @@ void ClickGui::renderCategory(Category category) {
 									currentYOffset += textHeight + (textPadding * 2);
 								}
 							} break;
+							case ValueType::TEXT_T: {
+								if (setting->inlineLabel) {
+									// Compact row: "X: [value]" on one line. Used by
+									// the X/Y/Z schematic coordinate fields.
+									const float rowH = textHeight + (textPadding * 2);
+									rectPos.w = currentYOffset + rowH;
+									DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
+
+									char name[0x21];
+									sprintf_s(name, 0x21, "%s:", setting->name);
+									if (name[0] != 0)
+										name[0] = toupper(name[0]);
+									std::string label = name;
+									const float labelWidth = DrawUtils::getTextWidth(&label, textSize);
+									DrawUtils::drawText(vec2_t(textPos.x, textPos.y), &label,
+									                    MC_Color(1.0f, 1.0f, 1.0f), textSize);
+
+									vec4_t field = vec4_t(
+										textPos.x + labelWidth + 5.f,
+										textPos.y,
+										xEnd - textPadding,
+										textPos.y + textHeight);
+
+									const bool editing = (activeTextSetting == setting);
+									std::string value;
+									if (editing)
+										value = textEditBuffer;
+									else if (setting->value != nullptr && setting->value->text != nullptr)
+										value = *setting->value->text;
+
+									if (value.empty() && !editing)
+										value = "(empty)";
+									if (editing && ((GetTickCount64() / 500) & 1) == 0)
+										value += "|";
+
+									windowSize->x = fmax(windowSize->x,
+									                     labelWidth + DrawUtils::getTextWidth(&value, textSize) + 25.f);
+									DrawUtils::drawRectangle(field, MC_Color(1.0f, 1.0f, 1.0f), editing ? 1.0f : 0.8f, 0.5f);
+
+									vec2_t valuePos = vec2_t(field.x + textPadding, field.y + textPadding);
+									DrawUtils::drawText(valuePos, &value, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+
+									if (field.contains(&hitPos) && shouldToggleLeftClick && !ourWindow->isInAnimation) {
+										shouldToggleLeftClick = false;
+										if (!editing) {
+											commitActiveTextSetting();
+											activeTextSetting = setting;
+											textEditBuffer = (setting->value != nullptr && setting->value->text != nullptr) ? *setting->value->text : "";
+										}
+									}
+
+									if (editing)
+										activeTextFieldRect = field;
+
+									currentYOffset += rowH;
+									break;
+								}
+
+								rectPos.w = currentYOffset + (textHeight * 2) + (textPadding * 3);
+								DrawUtils::fillRectangle(rectPos, moduleColor, backgroundAlpha);
+
+								// Label
+								{
+									char name[0x21];
+									sprintf_s(name, 0x21, "%s:", setting->name);
+									if (name[0] != 0)
+										name[0] = toupper(name[0]);
+
+									std::string elTexto = name;
+									windowSize->x = fmax(windowSize->x, DrawUtils::getTextWidth(&elTexto, textSize) + 5);
+									DrawUtils::drawText(textPos, &elTexto, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+								}
+
+								// Input field
+								{
+									vec4_t field = vec4_t(
+										currentXOffset + textPadding + 5,
+										textPos.y + textHeight + textPadding,
+										xEnd - textPadding,
+										textPos.y + (textHeight * 2) + textPadding);
+
+									const bool editing = (activeTextSetting == setting);
+									std::string value;
+									if (editing)
+										value = textEditBuffer;
+									else if (setting->value != nullptr && setting->value->text != nullptr)
+										value = *setting->value->text;
+
+									if (value.empty() && !editing)
+										value = "(empty)";
+									if (editing && ((GetTickCount64() / 500) & 1) == 0)
+										value += "|";
+
+									windowSize->x = fmax(windowSize->x, DrawUtils::getTextWidth(&value, textSize) + 10);
+									DrawUtils::drawRectangle(field, MC_Color(1.0f, 1.0f, 1.0f), editing ? 1.0f : 0.8f, 0.5f);
+
+									vec2_t valuePos = vec2_t(field.x + textPadding, field.y + textPadding);
+									DrawUtils::drawText(valuePos, &value, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+
+									if (field.contains(&hitPos) && shouldToggleLeftClick && !ourWindow->isInAnimation) {
+										shouldToggleLeftClick = false;
+										if (!editing) {
+											commitActiveTextSetting();
+											activeTextSetting = setting;
+											textEditBuffer = (setting->value != nullptr && setting->value->text != nullptr) ? *setting->value->text : "";
+										}
+									}
+
+									if (editing)
+										activeTextFieldRect = field;
+								}
+
+								currentYOffset += (textHeight * 2) + (textPadding * 3);
+							} break;
 							default: {
 								char alc[100];
 								sprintf_s(alc, 100, "Not implemented (%s)", setting->name);
@@ -550,7 +876,7 @@ void ClickGui::renderCategory(Category category) {
 							}
 						}
 						float endYOffset = currentYOffset;
-						if (endYOffset - startYOffset > textHeight + 1 || overflowing) {
+						if (endYOffset - startYOffset > textHeight + 1) {
 							startYOffset += textPadding;
 							endYOffset -= textPadding;
 							DrawUtils::setColor(1, 1, 1, 1);
@@ -562,22 +888,48 @@ void ClickGui::renderCategory(Category category) {
 			}
 		}
 
-		vec4_t winRectPos = vec4_t(
-			xOffset,
-			yOffset,
-			xEnd,
-			currentYOffset);
+		DrawUtils::clearClipRect();
 
-		if (winRectPos.contains(&mousePos)) {
-			if (scrollingDirection > 0 && overflowing) {
-				ourWindow->yOffset += scrollingDirection;
-			} else if (scrollingDirection < 0) {
-				ourWindow->yOffset += scrollingDirection;
-			}
+		// The list was drawn shifted by -scrollY, so add it back to recover the
+		// real content height and clamp the scroll range to it.
+		const float scrolledBy = ourWindow->isInAnimation ? 0.f : ourWindow->scrollY;
+		const float contentHeight = (currentYOffset + scrolledBy) - contentTop;
+		const float viewHeight = viewBottom - contentTop;
+		const float maxScroll = fmaxf(0.f, contentHeight - viewHeight);
+
+		if (ourWindow->scrollY < 0.f)
+			ourWindow->scrollY = 0.f;
+		if (ourWindow->scrollY > maxScroll)
+			ourWindow->scrollY = maxScroll;
+
+		// Hover test covers the whole window (header included) down to its real
+		// content bottom, so the wheel works wherever the cursor is over this
+		// category and is not stolen by a neighbour.
+		const float winBottom = fminf(contentTop + contentHeight, g_Data.getGuiData()->heightGame);
+		const bool hovered = mousePos.x > xOffset - 2.f && mousePos.x < xEnd + 2.f &&
+		                     mousePos.y > categoryHeaderYOffset && mousePos.y < winBottom;
+
+		const int wheelDir = scrollingDirection;
+		if (hovered && maxScroll > 0.f && wheelDir != 0) {
+			ourWindow->scrollY += wheelDir * SCROLL_STEP;
 			scrollingDirection = 0;
-			if (ourWindow->yOffset < 0) {
-				ourWindow->yOffset = 0;
-			}
+
+			if (ourWindow->scrollY < 0.f)
+				ourWindow->scrollY = 0.f;
+			if (ourWindow->scrollY > maxScroll)
+				ourWindow->scrollY = maxScroll;
+		}
+
+		// Thin scrollbar so it is obvious when there is more content below.
+		if (maxScroll > 0.f) {
+			const float trackX = xEnd - 1.f;
+			const float thumbHeight = fmaxf(6.f, viewHeight * (viewHeight / contentHeight));
+			const float thumbY = contentTop + (viewHeight - thumbHeight) * (ourWindow->scrollY / maxScroll);
+
+			DrawUtils::setColor(1.f, 1.f, 1.f, 0.25f);
+			DrawUtils::drawLine(vec2_t(trackX, contentTop), vec2_t(trackX, viewBottom), 0.5f);
+			DrawUtils::setColor(1.f, 1.f, 1.f, 0.7f);
+			DrawUtils::drawLine(vec2_t(trackX, thumbY), vec2_t(trackX, thumbY + thumbHeight), 1.f);
 		}
 	}
 	DrawUtils::flush();
@@ -695,6 +1047,11 @@ void ClickGui::render() {
 	shouldToggleLeftClick = false;
 	shouldToggleRightClick = false;
 	resetStartPos = false;
+	scrollingDirection = 0;  // a wheel notch is consumed by the window under the cursor
+
+	// Browse for a schematic on top of the menu; it is modal, so it is drawn
+	// after everything else.
+	abRenderSchematicBrowser();
 
 	DrawUtils::flush();
 }
@@ -702,16 +1059,37 @@ void ClickGui::render() {
 void ClickGui::init() { initialised = true; }
 
 void ClickGui::onMouseClickUpdate(int key, bool isDown) {
+	// While the schematic browser is open it owns the mouse: clicks must not
+	// reach the menu underneath the modal.
+	if (abSchematicBrowserOpen()) {
+		abBrowserClick(key, isDown);
+		return;
+	}
+
 	switch (key) {
 	case 0:  // Left Click
 		isLeftClickDown = isDown;
 		shouldToggleLeftClick = isDown;
+		if (isDown && activeTextSetting != nullptr) {
+			// Clicking anywhere outside the active field commits it.
+			vec2_t mousePos = *g_Data.getClientInstance()->getMousePos();
+			vec2_t windowSize = g_Data.getClientInstance()->getGuiData()->windowSize;
+			vec2_t windowSizeReal = g_Data.getClientInstance()->getGuiData()->windowSizeReal;
+			mousePos = mousePos.div(windowSizeReal).mul(windowSize);
+			if (!activeTextFieldRect.contains(&mousePos))
+				commitActiveTextSetting();
+		}
 		break;
 	case 1:  // Right Click
 		isRightClickDown = isDown;
 		shouldToggleRightClick = isDown;
 		break;
 	}
+}
+
+void ClickGui::onClose() {
+	if (activeTextSetting != nullptr)
+		commitActiveTextSetting();
 }
 
 void ClickGui::onWheelScroll(bool direction) {
@@ -726,14 +1104,44 @@ void ClickGui::onKeyUpdate(int key, bool isDown) {
 	if (!initialised)
 		return;
 	static auto clickGuiMod = moduleMgr->getModule<ClickGuiMod>();
-	
-	if (!isDown)
-		return;
 
 	if (!clickGuiMod->isEnabled()) {
+		// Keep whatever was typed, but drop the focus when the GUI closes.
+		if (activeTextSetting != nullptr)
+			commitActiveTextSetting();
 		timesRendered = 0;
 		return;
 	}
+
+	// The schematic browser is modal: Escape closes the browser (not the whole
+	// GUI), and every other key is swallowed.
+	if (abSchematicBrowserOpen()) {
+		if (isDown && key == VK_ESCAPE)
+			abCloseSchematicBrowser();
+		return;
+	}
+
+	// Text fields consume every key, including Escape and the GUI keybind, until
+	// the field is committed.
+	if (activeTextSetting != nullptr) {
+		if (isDown) {
+			handleTextEditKey(key);
+
+			// Swallow the key so the game does not also act on it (hotbar slot
+			// switching, movement, jumping, module binds). Only keys that the
+			// game actually uses are touched, so Escape/Enter/Backspace keep
+			// working for the GUI itself.
+			const bool gameplayKey = (key >= '0' && key <= '9') ||
+			                         (key >= 'A' && key <= 'Z') ||
+			                         key == VK_SPACE;
+			if (gameplayKey)
+				GameData::setKeyDown(key, false);
+		}
+		return;
+	}
+
+	if (!isDown)
+		return;
 
 	if (timesRendered < 10)
 		return;

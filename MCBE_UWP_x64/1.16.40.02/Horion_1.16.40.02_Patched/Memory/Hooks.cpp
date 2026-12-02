@@ -33,6 +33,8 @@ void Hooks::Init() {
 			else {
 				g_Hooks.GameMode_startDestroyBlockHook = std::make_unique<FuncHook>(gameModeVtable[1], Hooks::GameMode_startDestroyBlock);
 
+				g_Hooks.GameMode_buildBlockHook = std::make_unique<FuncHook>(gameModeVtable[6], Hooks::GameMode_buildBlock);
+
 				g_Hooks.GameMode_tickHook = std::make_unique<FuncHook>(gameModeVtable[9], Hooks::GameMode_tick);
 
 				g_Hooks.GameMode_getPickRangeHook = std::make_unique<FuncHook>(gameModeVtable[10], Hooks::GameMode_getPickRange);
@@ -334,23 +336,38 @@ void Hooks::GameMode_tick(C_GameMode* _this) {
 	static auto oTick = g_Hooks.GameMode_tickHook->GetFastcall<void, C_GameMode*>();
 	oTick(_this);
 
+	abMarkGameThread();
 	GameData::updateGameData(_this);
 	if (_this->player == g_Data.getLocalPlayer() && _this->player != nullptr) {
 		moduleMgr->onTick(_this);
 	}
+
+	// One-shot ClickGui actions (schematic import) must work even while the
+	// module is disabled, so they are serviced outside moduleMgr->onTick.
+	abProcessPendingImport();
 }
 
 void Hooks::SurvivalMode_tick(C_GameMode* _this) {
 	static auto oTick = g_Hooks.SurvivalMode_tickHook->GetFastcall<void, C_GameMode*>();
 	oTick(_this);
+	abMarkGameThread();
 	GameData::updateGameData(_this);
 	if (_this->player == g_Data.getLocalPlayer() && _this->player != nullptr) {
 		moduleMgr->onTick(_this);
 	}
+
+	// One-shot ClickGui actions (schematic import) must work even while the
+	// module is disabled, so they are serviced outside moduleMgr->onTick.
+	abProcessPendingImport();
 }
 
 void Hooks::ChatScreenController_sendChatMessage(uint8_t* _this) {
 	static auto oSendMessage = g_Hooks.ChatScreenController_sendChatMessageHook->GetFastcall<void, void*>();
+
+	// The chat box keeps the exact command sender object the game expects at
+	// +0xA58. Hand it to AutoBuilder so it can send real commands without having
+	// to guess which object to pass.
+	abNotifyRealSender(*reinterpret_cast<void**>(_this + 0xA58));
 
 	using addCommandToChatHistory_t = void(__fastcall*)(__int64, char*);
 	static addCommandToChatHistory_t addCommandToChatHistory = reinterpret_cast<addCommandToChatHistory_t>(FindSignature("48 89 5C 24 ?? 57 48 83 EC ?? 48 83 79 ?? ?? 48 8B FA 48 8B D9 76 46 48 8B 41 ?? 48 89 74 24 ?? 33 F6"));
@@ -401,6 +418,11 @@ __int64 Hooks::UIScene_setupAndRender(C_UIScene* uiscene, __int64 screencontext)
 
 	g_Hooks.shouldRender = uiscene->isPlayScreen();
 
+	// Hand the engine's own ScreenContext to AutoBuilder. It is the structure
+	// the game feeds into ClientInstanceScreenModel, so it carries the exact
+	// ClientInstance / network pair that /fill and /setblock need.
+	abNotifyScreenContext(reinterpret_cast<void*>(screencontext));
+
 	return oSetup(uiscene, screencontext);
 }
 
@@ -408,6 +430,12 @@ __int64 Hooks::UIScene_render(C_UIScene* uiscene, __int64 screencontext) {
 	static auto oRender = g_Hooks.UIScene_renderHook->GetFastcall<__int64, C_UIScene*, __int64>();
 
 	g_Hooks.shouldRender = uiscene->isPlayScreen();
+
+	abNotifyScreenContext(reinterpret_cast<void*>(screencontext));
+
+	// The import button must react even when the game is paused or the module
+	// is disabled, so it is also serviced from the render path.
+	abProcessPendingImport();
 
 	bool alwaysRender = moduleMgr->isInitialized() && moduleMgr->getModule<HudModule>()->alwaysShow;
 
@@ -1262,6 +1290,19 @@ void Hooks::GameMode_startDestroyBlock(C_GameMode* _this, vec3_ti* a2, uint8_t f
 	oFunc(_this, a2, face, a4, a5);
 }
 
+// Sticky corner selection must not also place the held block: the click is a
+// selection gesture, like the region tool in ToolBox. Returning 0 skips the
+// vanilla build without touching the world.
+__int64 Hooks::GameMode_buildBlock(C_GameMode* _this, vec3_ti* pos, unsigned char face) {
+	static auto oFunc = g_Hooks.GameMode_buildBlockHook->GetFastcall<__int64, C_GameMode*, vec3_ti*, unsigned char>();
+
+	static auto autoBuilder = moduleMgr->getModule<AutoBuilder>();
+	if (autoBuilder != nullptr && autoBuilder->shouldSuppressPlacement())
+		return 0;
+
+	return oFunc(_this, pos, face);
+}
+
 void Hooks::HIDController_keyMouse(C_HIDController* _this, void* a2, void* a3) {
 	static auto oFunc = g_Hooks.HIDController_keyMouseHook->GetFastcall<void, C_HIDController*, void*, void*>();
 	GameData::setHIDController(_this);
@@ -1343,11 +1384,22 @@ void Hooks::ClickFunc(__int64 a1, char mouseButton, char isDown, __int16 mouseX,
 			// mouseButton = 4 (WHEEL)
 			// isDown = -120 (SCROLL DOWN)
 			// isDown = 120 (SCROLL UP)
-			ClickGui::onWheelScroll(isDown > 0);
+			if (abSchematicBrowserOpen())
+				abBrowserWheel(isDown > 0);
+			else
+				ClickGui::onWheelScroll(isDown > 0);
 		}
 		if (mouseButton != 0)  // Mouse click event
 			return;
 	}
+
+	// AutoBuilder needs the aim point from *before* the vanilla game places its
+	// own block, otherwise the line starts one block further away. onTick only
+	// uses the capture while the right button is actually held.
+	static auto autoBuilder = moduleMgr->getModule<AutoBuilder>();
+	if (autoBuilder != nullptr && autoBuilder->isEnabled() && !clickGuiModule->isEnabled() &&
+	    mouseButton != 4 && isDown)
+		autoBuilder->captureRightClick();
 
 	// When AutoCords is enabled in axe tool mode, prevent right-click from opening block interfaces
 	// while holding a wooden axe (so you don't have to press ESC).
@@ -1495,17 +1547,47 @@ void Hooks::RakNetInstance_tick(C_RakNetInstance* _this, __int64 a2, __int64 a3)
 float Hooks::GameMode_getPickRange(C_GameMode* _this, __int64 a2, char a3) {
 	static auto oFunc = g_Hooks.GameMode_getPickRangeHook->GetFastcall<float, C_GameMode*, __int64, char>();
 
+	float vanilla = oFunc(_this, a2, a3);
+#if 0
+	// TEMP DIAG: remember what vanilla would return (input mode dependent: 5 / 7 / 12 ...)
+	g_ebrDiag.hookCalls++;
+	g_ebrDiag.argA2Mode = a2 != 0 ? (unsigned long long)*(int*)a2 : 0;
+	g_ebrDiag.argA3 = (unsigned long long)(unsigned char)a3;
+	g_ebrDiag.vanillaReturn = vanilla;
+
+	// TEMP DIAG: keep the world state fresh even while the module is disabled
+	C_ClientInstance* ci = g_Data.getClientInstance();
+	g_ebrDiag.client = (unsigned long long)ci;
+	if (ci != nullptr) {
+		g_ebrDiag.localSrvLvl = ebrLocalServerLevelSafe(ci);
+		g_ebrDiag.inMultiplayer = ebrInMultiplayerSafe(ci);
+	}
+#endif
+
 	if (g_Data.getLocalPlayer() != nullptr) {
 		static auto extendedBlockReachModule = moduleMgr->getModule<ExtendedBlockReach>();
-		if (extendedBlockReachModule->isEnabled())
+		if (extendedBlockReachModule->isEnabled()) {
+#if 0
+			float value = extendedBlockReachModule->getBlockReach();
+			g_ebrDiag.lastReturned = value;
+			extendedBlockReachModule->updateDiag();
+			return value;
+#else
 			return extendedBlockReachModule->getBlockReach();
+#endif
+		}
 
 		static auto teleportModule = moduleMgr->getModule<Teleport>();
-		if (teleportModule->isEnabled())
+		if (teleportModule->isEnabled()) {
+#if 0
+			g_ebrDiag.lastReturned = 255.f;
+			extendedBlockReachModule->updateDiag();
+#endif
 			return 255;
+		}
 	}
 
-	return oFunc(_this, a2, a3);
+	return vanilla;
 }
 
 __int64 Hooks::ConnectionRequest_create(__int64 _this, __int64 privateKeyManager, void* a3, TextHolder* selfSignedId, TextHolder* serverAddress, __int64 clientRandomId, TextHolder* skinId, SkinData* skinData, __int64 capeData, CoolSkinData* coolSkinStuff, TextHolder* deviceId, int inputMode, int uiProfile, int guiScale, TextHolder* languageCode, bool sendEduModeParams, TextHolder* tenantId, __int64 unused, TextHolder* platformUserId, TextHolder* thirdPartyName, bool thirdPartyNameOnly, TextHolder* platformOnlineId, TextHolder* platformOfflineId, TextHolder* capeId) {

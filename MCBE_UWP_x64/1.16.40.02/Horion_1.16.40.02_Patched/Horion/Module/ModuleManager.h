@@ -14,6 +14,7 @@
 #include "Modules/AirSwim.h"
 #include "Modules/AntiBot.h"
 #include "Modules/AutoArmor.h"
+#include "Modules/AutoBuilder.h"
 #include "Modules/AutoClicker.h"
 #include "Modules/AutoCordsTest.h"
 #include "Modules/AutoGapple.h"

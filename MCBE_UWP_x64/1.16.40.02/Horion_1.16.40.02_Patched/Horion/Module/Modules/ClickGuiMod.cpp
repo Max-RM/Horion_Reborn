@@ -1,5 +1,6 @@
 #include "ClickGuiMod.h"
 #include "../../Menu/ClickGui.h"
+#include "AutoBuilder.h"
 
 ClickGuiMod::ClickGuiMod() : IModule(VK_INSERT, Category::VISUAL, "The clickgui - toggle everything by just clicking on it!") {
 	registerBoolSetting("Show Tooltips", &this->showTooltips, this->showTooltips);
@@ -21,6 +22,9 @@ bool ClickGuiMod::allowAutoStart() {
 }
 
 void ClickGuiMod::onDisable() {
+	// Hiding the menu also cancels the modal schematic browser.
+	abCloseSchematicBrowser();
+	ClickGui::onClose();
 	g_Data.getClientInstance()->grabMouse();
 }
 

@@ -109,6 +109,7 @@ public:
 
 	static bool canUseMoveKeys();
 	static bool isKeyDown(int key);
+	static void setKeyDown(int key, bool down);
 	static bool isKeyPressed(int key);
 	static bool isRightClickDown();
 	static bool isLeftClickDown();

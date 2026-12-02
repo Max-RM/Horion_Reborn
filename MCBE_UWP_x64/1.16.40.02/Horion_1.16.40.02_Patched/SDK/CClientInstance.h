@@ -801,6 +801,11 @@ public:
 		return this->getLevel();
 	}
 
+	// Null unless the current world is hosted by this client (single player / LAN host).
+	__int64 getLocalServerLevelPtr() {
+		return this->getLocalServerLevel();
+	}
+
 	glmatrixf* getRefDef() {
 		uintptr_t _this = reinterpret_cast<uintptr_t>(this);
 		//logF("refderf %llX", _this + 0x258);
