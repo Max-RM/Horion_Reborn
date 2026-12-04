@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -39,6 +40,7 @@ using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Wrappers::HStringReference;
 
 #include "../ModuleManager.h"
+#include "ModManager.h"
 #include "../../DrawUtils.h"
 #include "../../../Utils/Logger.h"
 #include "../../../Utils/Utils.h"
@@ -49,6 +51,33 @@ using Microsoft::WRL::Wrappers::HStringReference;
 static constexpr long long FILL_LIMIT = 32768;  // Bedrock /fill block limit
 static constexpr int TICKING_CELL = 96;         // safe ticking area edge
 static constexpr int MAX_TICKING_AREAS = 10;    // Bedrock area limit per dimension
+static constexpr int PROBE_CHECK_TICKS = 15;    // far-end probe retry interval
+static constexpr int PROBE_MAX_ATTEMPTS = 20;   // ~15 s, then build anyway
+static constexpr int BUILD_SETTLE_TICKS = 10;   // let /fill finish before removing the area
+// A build whose farthest block corner is inside this radius is already in the
+// player's loaded area. Ticking area and far probe are pointless for it and
+// only add latency, so both are skipped even when their settings are enabled.
+static constexpr float NEAR_BUILD_RADIUS = 25.0f;
+
+// Set to 1 only while debugging AutoBuilder. When 0 the high-frequency STEP and
+// command traces are compiled out; crash (VEH) lines are still written so a
+// fault can be located. Flip to 1 and rebuild to get the full trace again.
+#ifndef AB_DEBUG_LOG
+#define AB_DEBUG_LOG 0
+#endif
+
+// ModManager applies the same byte patches that AutoModificator used to apply.
+// When the /fill patch resolves on this build, the game accepts much larger
+// volumes, so AutoBuilder does not need to split at 32768 and the artificial
+// 1,000,000 command guard can be lifted. If the patch is unavailable (another
+// build, failed signature), every helper falls back to the vanilla values.
+static int abFillLimit() {
+	return ModManager::isFillPatchActive() ? INT_MAX : (int)FILL_LIMIT;
+}
+
+static int abCommandLimit() {
+	return ModManager::isFillPatchActive() ? INT_MAX : 1000000;
+}
 
 // ---------------------------------------------------------------- diagnostics
 // Append-only log next to the game's roaming data. Every line is flushed and
@@ -77,7 +106,7 @@ static void abWriteLine(const char* text) {
 	fclose(f);
 }
 
-static void abLog(const char* fmt, ...) {
+static void abLogAlways(const char* fmt, ...) {
 	if (g_abLogPath[0] == 0 || fmt == nullptr)
 		return;
 	if (InterlockedCompareExchange(&g_abLogLock, 1, 0) != 0)
@@ -93,6 +122,26 @@ static void abLog(const char* fmt, ...) {
 	InterlockedExchange(&g_abLogLock, 0);
 }
 
+static void abLog(const char* fmt, ...) {
+#if AB_DEBUG_LOG
+	if (g_abLogPath[0] == 0 || fmt == nullptr)
+		return;
+	if (InterlockedCompareExchange(&g_abLogLock, 1, 0) != 0)
+		return;
+
+	char msg[1024];
+	va_list args;
+	va_start(args, fmt);
+	vsnprintf(msg, sizeof(msg), fmt, args);
+	va_end(args);
+
+	abWriteLine(msg);
+	InterlockedExchange(&g_abLogLock, 0);
+#else
+	(void)fmt;
+#endif
+}
+
 static void abStep(const char* fmt, ...) {
 	char msg[512];
 	va_list args;
@@ -100,8 +149,12 @@ static void abStep(const char* fmt, ...) {
 	vsnprintf(msg, sizeof(msg), fmt, args);
 	va_end(args);
 
+	// Keep the last step up to date so the crash handler can report where a
+	// fault happened, but only write the trace while debugging.
 	strncpy_s(g_abLastStep, msg, _TRUNCATE);
-	abLog("STEP %s", msg);
+#if AB_DEBUG_LOG
+	abLogAlways("STEP %s", msg);
+#endif
 }
 
 static void abInitLogPath() {
@@ -1262,6 +1315,13 @@ static LONG NTAPI abVehHandler(PEXCEPTION_POINTERS info) {
 	                                ? (unsigned long long)(reinterpret_cast<uintptr_t>(address) - moduleBase)
 	                                : 0ull;
 
+	// RVA inside Horion.dll itself. This is what identifies the faulting
+	// function; pair it with Horion.map from the same build.
+	uintptr_t horionBase = reinterpret_cast<uintptr_t>(GetModuleHandleA("Horion.dll"));
+	unsigned long long horionRva = (horionBase != 0 && reinterpret_cast<uintptr_t>(address) >= horionBase)
+	                                   ? (unsigned long long)(reinterpret_cast<uintptr_t>(address) - horionBase)
+	                                   : 0ull;
+
 	char moduleName[MAX_PATH] = "unknown";
 	HMODULE owner = nullptr;
 	if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -1273,8 +1333,8 @@ static LONG NTAPI abVehHandler(PEXCEPTION_POINTERS info) {
 		}
 	}
 
-	abLog("VEH code=0x%08X addr=%p module=%s exeOffset=0x%llX lastStep=%s", code, address,
-	      moduleName, offset, g_abLastStep);
+	abLogAlways("VEH code=0x%08X addr=%p module=%s exeOffset=0x%llX horionBase=%p horionRva=0x%llX lastStep=%s", code, address,
+	      moduleName, offset, (void*)horionBase, horionRva, g_abLastStep);
 	return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -1429,7 +1489,8 @@ static int abParsePositive(const std::string& text, int fallback) {
 	try {
 		long long value = std::stoll(text);
 		if (value < 1) value = 1;
-		if (value > 1000000) value = 1000000;
+		const long long cap = abCommandLimit();
+		if (value > cap) value = cap;
 		return static_cast<int>(value);
 	} catch (...) {
 		return fallback < 1 ? 1 : fallback;
@@ -1460,7 +1521,8 @@ int AutoBuilder::lineLength() const {
 	long long g = std::max(0, std::min(64, gap));
 	long long total = r * bl + (r - 1) * g;
 	if (total < 0) total = 0;
-	if (total > 1000000) total = 1000000;
+	const long long cap = abCommandLimit();
+	if (total > cap) total = cap;
 	return static_cast<int>(total);
 }
 
@@ -1652,16 +1714,22 @@ vec3_ti AutoBuilder::currentDirection() const {
 
 bool AutoBuilder::blockMatches(const vec3_ti& pos, const std::string& tile) const {
 	auto lp = g_Data.getLocalPlayer();
-	if (lp == nullptr || lp->region == nullptr)
+	if (lp == nullptr || lp->region == nullptr) {
+		abLog("probe miss %d,%d,%d: no local region", pos.x, pos.y, pos.z);
 		return false;
+	}
 
 	C_Block* block = lp->region->getBlock(pos);
-	if (block == nullptr || block->blockLegacy == nullptr)
+	if (block == nullptr || block->blockLegacy == nullptr) {
+		abLog("probe miss %d,%d,%d: block unavailable", pos.x, pos.y, pos.z);
 		return false;
+	}
 
 	C_BlockLegacy* legacy = *block->blockLegacy;
-	if (legacy == nullptr)
+	if (legacy == nullptr) {
+		abLog("probe miss %d,%d,%d: no legacy block", pos.x, pos.y, pos.z);
 		return false;
+	}
 
 	std::string name = legacy->tileName.getText();
 	std::string needle = tile;
@@ -1678,7 +1746,56 @@ bool AutoBuilder::blockMatches(const vec3_ti& pos, const std::string& tile) cons
 	if (needle.rfind("minecraft:", 0) == 0)
 		needle = needle.substr(10);
 
-	return name == needle || name.find(needle) != std::string::npos;
+	const bool match = name == needle || name.find(needle) != std::string::npos;
+	if (!match)
+		abLog("probe miss %d,%d,%d: actual='%s' expected='%s'", pos.x, pos.y, pos.z,
+		      name.c_str(), needle.c_str());
+	return match;
+}
+
+// Exact air test. blockMatches() uses a substring match, so asking it for
+// "air" would also accept "stairs". The temporary confirmation barrier must
+// only ever be placed in a real air block, never on top of a player's build.
+bool AutoBuilder::blockIsAir(const vec3_ti& pos) const {
+	auto lp = g_Data.getLocalPlayer();
+	if (lp == nullptr || lp->region == nullptr)
+		return false;
+
+	C_Block* block = lp->region->getBlock(pos);
+	if (block == nullptr || block->blockLegacy == nullptr)
+		return false;
+
+	C_BlockLegacy* legacy = *block->blockLegacy;
+	if (legacy == nullptr)
+		return false;
+
+	std::string name = legacy->tileName.getText();
+	std::transform(name.begin(), name.end(), name.begin(),
+	               [](unsigned char c) { return (char)std::tolower(c); });
+	if (name.rfind("tile.", 0) == 0)
+		name = name.substr(5);
+	if (name.rfind("minecraft:", 0) == 0)
+		name = name.substr(10);
+	return name == "air";
+}
+
+// The build volume is [minPos, maxPos] in block coordinates, so every block
+// spans [pos, pos + 1]. Distance is separable per axis: the farthest point of
+// the box is built from the axis endpoint that is farthest from the player.
+bool AutoBuilder::isBuildNearPlayer(const vec3_ti& minPos, const vec3_ti& maxPos) const {
+	auto lp = g_Data.getLocalPlayer();
+	if (lp == nullptr || lp->getPos() == nullptr)
+		return false;
+
+	const vec3_t* p = lp->getPos();
+	const float dx = std::max(std::fabs(p->x - (float)minPos.x),
+	                          std::fabs(p->x - (float)(maxPos.x + 1)));
+	const float dy = std::max(std::fabs(p->y - (float)minPos.y),
+	                          std::fabs(p->y - (float)(maxPos.y + 1)));
+	const float dz = std::max(std::fabs(p->z - (float)minPos.z),
+	                          std::fabs(p->z - (float)(maxPos.z + 1)));
+
+	return dx * dx + dy * dy + dz * dz <= NEAR_BUILD_RADIUS * NEAR_BUILD_RADIUS;
 }
 
 void AutoBuilder::enqueue(const std::string& command) {
@@ -2102,15 +2219,16 @@ void AutoBuilder::addFill(const vec3_ti& a, const vec3_ti& b, const std::string&
 	long long dz = (long long)hi.z - lo.z + 1;
 	long long volume = dx * dy * dz;
 
-	if (volume <= FILL_LIMIT) {
+	const long long fillLimit = abFillLimit();
+	if (volume <= fillLimit) {
 		std::string coords = posToString(lo) + " " + posToString(hi);
 		forward->push_back("/fill " + coords + " " + block);
 		backward->push_back("/fill " + coords + " air");
 		return;
 	}
 
-	// Bedrock rejects /fill above 32768 blocks, so split the box in half
-	// recursively until every command fits the limit.
+	// The vanilla client rejects /fill above 32768 blocks. ModManager lifts that
+	// check, so split only when the patch is not available on this build.
 	if (dx >= dy && dx >= dz && dx > 1) {
 		int mid = lo.x + (int)((dx - 1) / 2);
 		addFill(vec3_ti(lo.x, lo.y, lo.z), vec3_ti(mid, hi.y, hi.z), block, forward, backward);
@@ -2138,7 +2256,7 @@ std::vector<std::string> AutoBuilder::makeTickingAreaCommands() {
 	std::vector<std::string> commands;
 	job.tickingAreaNames.clear();
 
-	if (!useTickingArea)
+	if (!useTickingArea || job.nearBuild)
 		return commands;
 
 	abStep("makeTickingAreaCommands min=%d,%d,%d max=%d,%d,%d", job.minPos.x, job.minPos.y,
@@ -2148,6 +2266,22 @@ std::vector<std::string> AutoBuilder::makeTickingAreaCommands() {
 	vec3_ti hi = job.maxPos.add(4, 4, 4);
 	if (lo.y < 0) lo.y = 0;
 	if (hi.y > 255) hi.y = 255;
+
+	// With the /tickingarea patch active the game no longer enforces the
+	// per-area size and area-count limits, so one area can cover the whole
+	// build. Splitting it into 96-block cells would needlessly create dozens
+	// of small areas and still leave the far end uncovered on long builds.
+	if (ModManager::isTickingPatchActive()) {
+		std::string name = "ab" + std::to_string(tickingAreaCounter++) + "_0";
+		job.tickingAreaNames.push_back(name);
+		// Ticking areas persist in the world across sessions, and the counter
+		// starts at 0 every launch. Removing the name first prevents "name
+		// already in use" from a stale area left behind by a cancelled build.
+		commands.push_back("/tickingarea remove " + name);
+		commands.push_back("/tickingarea add " + posToString(lo) + " " + posToString(hi) + " " + name);
+		abStep("makeTickingAreaCommands patched single area commands=1");
+		return commands;
+	}
 
 	long long dx = (long long)hi.x - lo.x + 1;
 	long long dy = (long long)hi.y - lo.y + 1;
@@ -2196,6 +2330,8 @@ std::vector<std::string> AutoBuilder::makeTickingAreaCommands() {
 
 		std::string name = "ab" + std::to_string(tickingAreaCounter++) + "_" + std::to_string(i);
 		job.tickingAreaNames.push_back(name);
+		// See the patched branch: free the name from a stale area first.
+		commands.push_back("/tickingarea remove " + name);
 		commands.push_back("/tickingarea add " + posToString(a) + " " + posToString(b) + " " + name);
 	}
 
@@ -2268,11 +2404,12 @@ __declspec(noinline) void AutoBuilder::handleClickSafe(C_GameMode* gm, const vec
 }
 
 __declspec(noinline) void AutoBuilder::resetAfterCrash() {
-	abLog("resetAfterCrash: hasAnchor=%d jobActive=%d pending=%d", hasAnchor ? 1 : 0,
+	abLogAlways("resetAfterCrash: hasAnchor=%d jobActive=%d pending=%d", hasAnchor ? 1 : 0,
 	      job.active ? 1 : 0, (int)pendingCommands.size());
 	hasAnchor = false;
 	pendingCommands.clear();
 	job = BuildJob();
+	syncBuilderPatches();
 	chat("%s[AutoBuilder]%s Click handler faulted; state reset. See autobuilder_log.txt", RED, GRAY);
 }
 
@@ -2284,6 +2421,11 @@ void AutoBuilder::beginLine(const vec3_ti& start) {
 		chat("%s[AutoBuilder]%s No block selected.", RED, GRAY);
 		return;
 	}
+
+	// Apply the /fill patch before addFill() decides between one big command
+	// and the 32768-block split. If the patch did not really apply, the split
+	// path is used instead of sending a command the game will reject.
+	ModManager::setAutoBuilderFill(true);
 
 	int r = effectiveRepeat();
 	int bl = effectiveBlockLength();
@@ -2354,6 +2496,9 @@ void AutoBuilder::beginCuboid(const vec3_ti& a, const vec3_ti& b) {
 		chat("%s[AutoBuilder]%s No block selected.", RED, GRAY);
 		return;
 	}
+
+	// See beginLine(): apply the patch before the fill limit is queried.
+	ModManager::setAutoBuilderFill(true);
 
 	vec3_ti lo(std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z));
 	vec3_ti hi(std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z));
@@ -2444,6 +2589,9 @@ vec3_ti AutoBuilder::schematicOrigin() const {
 // does not shift if the player moves while it is being sent.
 bool AutoBuilder::importSchematicFile(const std::wstring& path) {
 	abInitLogPath();
+
+	// Apply the patch before convertSchematic() emits /fill commands.
+	ModManager::setAutoBuilderFill(true);
 
 	vec3_ti origin = schematicOrigin();
 	std::vector<std::string> forward;
@@ -2571,9 +2719,10 @@ bool AutoBuilder::importSchematicFile(const std::wstring& path) {
 		return false;
 	}
 
-	if (forward.size() > 1000000) {
-		chat("%s[AutoBuilder]%s Schematic needs %d commands (limit 1000000).", RED, GRAY,
-		     (int)forward.size());
+	const int commandLimit = abCommandLimit();
+	if (forward.size() > (size_t)commandLimit) {
+		chat("%s[AutoBuilder]%s Schematic needs %d commands (limit %d).", RED, GRAY,
+		     (int)forward.size(), commandLimit);
 		return false;
 	}
 
@@ -2757,7 +2906,7 @@ __declspec(noinline) void AutoBuilder::importSchematicSafe() {
 	}
 }
 
-void AutoBuilder::beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable) {
+void AutoBuilder::beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable, bool recordUndo, bool replay, bool replayRedo) {
 	abStep("beginJob forward=%d backward=%d min=%d,%d,%d max=%d,%d,%d probe=%d,%d,%d tile='%s'",
 	       (int)forward.size(), (int)backward.size(), minPos.x, minPos.y, minPos.z, maxPos.x,
 	       maxPos.y, maxPos.z, probePos.x, probePos.y, probePos.z, probeTile.c_str());
@@ -2776,27 +2925,67 @@ void AutoBuilder::beginJob(std::vector<std::string> forward, std::vector<std::st
 	job = BuildJob();
 	job.active = true;
 	job.undoable = undoable;
+	job.recordUndo = recordUndo;
+	job.replay = replay;
+	job.replayRedo = replayRedo;
 	job.forward = std::move(forward);
 	job.backward = std::move(backward);
 	job.minPos = minPos;
 	job.maxPos = maxPos;
 	job.probePos = probePos;
 	job.probeTile = probeTile;
+	job.nearBuild = isBuildNearPlayer(minPos, maxPos);
+	abLog("beginJob near=%d radius=%.0f min=%d,%d,%d max=%d,%d,%d replay=%d", job.nearBuild ? 1 : 0,
+	      NEAR_BUILD_RADIUS, minPos.x, minPos.y, minPos.z, maxPos.x, maxPos.y, maxPos.z,
+	      replay ? 1 : 0);
 
-	if (useTickingArea) {
+	// Apply the command-limit patches before the ticking-area commands are built
+	// and the queue starts draining. This works even when ModManager is disabled.
+	syncBuilderPatches();
+
+	if (useTickingArea && !job.nearBuild) {
 		std::vector<std::string> commands = makeTickingAreaCommands();
 		abStep("beginJob ticking commands=%d", (int)commands.size());
 		for (const std::string& command : commands)
 			enqueue(command);
 		job.stage = 1;
 	} else {
-		job.stage = probeFarEnd ? 2 : 3;
+		// A build that is entirely inside the player's loaded area needs neither
+		// a ticking area nor the far-end probe. Without a ticking area the far
+		// chunk is not loaded, so the probe would wait forever, therefore go
+		// straight to the build stage.
+		abStep("beginJob near=%d, skipping ticking area/probe", job.nearBuild ? 1 : 0);
+		job.stage = 3;
 	}
 
 	abStep("beginJob queued stage=%d pending=%d", job.stage, (int)pendingCommands.size());
-	chat("%s[AutoBuilder]%s Build queued: %d command(s).", GREEN, GRAY, commandCount);
+	if (replay)
+		chat("%s[AutoBuilder]%s %s queued (%d command(s)).", GREEN, GRAY,
+		     replayRedo ? "Redo" : "Undo", commandCount);
+	else
+		chat("%s[AutoBuilder]%s Build queued: %d command(s).", GREEN, GRAY, commandCount);
 }
+
+void AutoBuilder::syncBuilderPatches() {
+	const bool wantFill = job.active || !pendingCommands.empty();
+	if (wantFill != builderPatchesHeld) {
+		builderPatchesHeld = wantFill;
+		ModManager::setAutoBuilderFill(wantFill);
+	}
+
+	// Only a build that actually creates a ticking area needs the ticking-area
+	// patch. A near build must not touch the ticking system at all, even when
+	// the "Ticking area" setting is enabled.
+	const bool wantTicking = wantFill && job.active && !job.nearBuild && useTickingArea;
+	if (wantTicking != builderTickingHeld) {
+		builderTickingHeld = wantTicking;
+		ModManager::setAutoBuilderTicking(wantTicking);
+	}
+}
+
 void AutoBuilder::updateJob() {
+	syncBuilderPatches();
+
 	if (!job.active)
 		return;
 
@@ -2833,10 +3022,44 @@ void AutoBuilder::updateJob() {
 		// Let the server create the ticking area before probing.
 		if (pendingCommands.empty() && job.ticks >= 10) {
 			job.ticks = 0;
-			job.stage = probeFarEnd ? 2 : 3;
+			// Undo/redo also need the far chunks loaded before replaying
+			// /fill ... air, so they always probe when the patch is active.
+			const bool canProbe = (probeFarEnd || job.replay) && ModManager::isTickingPatchActive();
+			job.stage = canProbe ? 2 : 3;
 		}
 		break;
-	case 2:
+	case 2: {
+		auto lp = g_Data.getLocalPlayer();
+		if (lp == nullptr || lp->getPos() == nullptr)
+			break;
+
+		// The far chunk is not loaded on the client, so checking probePos
+		// directly can never succeed. Instead the server runs /execute ...
+		// detect at the far position and places a barrier next to the player.
+		// That barrier is in a loaded chunk and can be verified locally.
+		// Find a loaded air block above the player to hold the confirmation
+		// barrier. Writing to a solid position would delete a real block, so
+		// only positions that currently contain air are considered. If none is
+		// found (deep underground), the probe simply times out and the build
+		// continues without the server-side confirmation.
+		vec3_t* playerPos = lp->getPos();
+		const int px = (int)std::floor(playerPos->x);
+		const int py = (int)std::floor(playerPos->y);
+		const int pz = (int)std::floor(playerPos->z);
+		vec3_ti nearPos{};
+		bool haveNear = false;
+		static const int kNearOffsets[] = {3, 4, 5, 6, 8, 10, 14, 2};
+		for (int dy : kNearOffsets) {
+			vec3_ti cand(px, py + dy, pz);
+			if (cand.y < 0 || cand.y > 255)
+				continue;
+			if (blockIsAir(cand)) {
+				nearPos = cand;
+				haveNear = true;
+				break;
+			}
+		}
+
 		if (!job.probeSent) {
 			abStep("updateJob probe send pos=%d,%d,%d tile='%s'", job.probePos.x, job.probePos.y,
 			       job.probePos.z, job.probeTile.c_str());
@@ -2844,20 +3067,65 @@ void AutoBuilder::updateJob() {
 				job.probeSent = true;
 				job.ticks = 0;
 			}
-		} else {
-			bool found = blockMatches(job.probePos, job.probeTile);
-			if (found || job.ticks > 100) {
-				abStep("updateJob probe done found=%d ticks=%d", found ? 1 : 0, job.ticks);
-				// Always clean up the probe position, even on timeout: the
-				// command may have arrived after the client stopped looking.
-				enqueue("/setblock " + posToString(job.probePos) + " air");
-				if (!found)
-					chat("%s[AutoBuilder]%s Far end did not load in time, building anyway.", YELLOW, GRAY);
-				job.ticks = 0;
-				job.stage = 3;
-			}
+			break;
+		}
+
+		if (job.ticks < PROBE_CHECK_TICKS)
+			break;
+
+		job.ticks = 0;
+
+		if (job.nearProbeSet && blockMatches(job.nearProbePos, "barrier")) {
+			abStep("updateJob probe done pos=%d,%d,%d near=%d,%d,%d", job.probePos.x,
+			       job.probePos.y, job.probePos.z, job.nearProbePos.x, job.nearProbePos.y,
+			       job.nearProbePos.z);
+			enqueue("/setblock " + posToString(job.nearProbePos) + " air");
+			enqueue("/setblock " + posToString(job.probePos) + " air");
+			job.stage = 3;
+			break;
+		}
+
+		// The player may have moved while waiting; do not leave old barrier
+		// blocks behind.
+		if (job.nearProbeSet && (!haveNear || job.nearProbePos.x != nearPos.x ||
+		                         job.nearProbePos.y != nearPos.y ||
+		                         job.nearProbePos.z != nearPos.z)) {
+			enqueue("/setblock " + posToString(job.nearProbePos) + " air");
+			job.nearProbeSet = false;
+		}
+
+		// Give up after a bounded number of attempts instead of looping forever.
+		// The ticking area is still in place, so the build can proceed; the
+		// far chunks may simply not load on this client.
+		if (++job.probeAttempts > PROBE_MAX_ATTEMPTS) {
+			abStep("updateJob probe gave up after %d attempts pos=%d,%d,%d", job.probeAttempts,
+			       job.probePos.x, job.probePos.y, job.probePos.z);
+			chat("%s[AutoBuilder]%s Far chunk did not load; building anyway.", YELLOW, GRAY);
+			if (job.nearProbeSet)
+				enqueue("/setblock " + posToString(job.nearProbePos) + " air");
+			enqueue("/setblock " + posToString(job.probePos) + " air");
+			job.stage = 3;
+			break;
+		}
+
+		// Alternate the far probe block so a retry is never a noChange, then
+		// let the server confirm it and place the local barrier in one command.
+		job.probeTile = (job.probeTile == "structure_void") ? "barrier" : "structure_void";
+		abStep("updateJob probe retry pos=%d,%d,%d near=%d,%d,%d tile='%s' attempt=%d haveNear=%d",
+		       job.probePos.x, job.probePos.y, job.probePos.z, nearPos.x, nearPos.y, nearPos.z,
+		       job.probeTile.c_str(), job.probeAttempts, haveNear ? 1 : 0);
+		sendCommand("/setblock " + posToString(job.probePos) + " " + job.probeTile);
+		if (haveNear) {
+			job.nearProbePos = nearPos;
+			job.nearProbeSet = true;
+			// Clear the local confirmation slot first so a stale barrier can
+			// never produce a false success when the far block is missing.
+			sendCommand("/setblock " + posToString(job.nearProbePos) + " air");
+			sendCommand("/execute @p ~ ~ ~ detect " + posToString(job.probePos) + " " +
+			            job.probeTile + " 0 setblock " + posToString(job.nearProbePos) + " barrier");
 		}
 		break;
+	}
 	case 3:
 		if (!job.queued) {
 			abStep("updateJob queue build commands=%d", (int)job.forward.size());
@@ -2866,8 +3134,14 @@ void AutoBuilder::updateJob() {
 			job.queued = true;
 			job.ticks = 0;
 		} else if (pendingCommands.empty()) {
-			job.ticks = 0;
-			job.stage = 4;
+			// Let the server finish the last /fill before the ticking area is
+			// removed. Removing it on the same tick can cut a large fill short.
+			// A near build has no ticking area, so there is nothing to wait for.
+			const int settleTicks = job.tickingAreaNames.empty() ? 0 : BUILD_SETTLE_TICKS;
+			if (job.ticks >= settleTicks) {
+				job.ticks = 0;
+				job.stage = 4;
+			}
 		}
 		break;
 	case 4:
@@ -2879,23 +3153,30 @@ void AutoBuilder::updateJob() {
 			job.ticks = 0;
 		} else if (pendingCommands.empty()) {
 			const bool undoable = job.undoable;
-			if (undoable) {
+			const bool replay = job.replay;
+			const bool replayRedo = job.replayRedo;
+			if (undoable && job.recordUndo) {
 				BuildOp op;
 				op.forward = job.forward;
 				op.backward = job.backward;
+				op.minPos = job.minPos;
+				op.maxPos = job.maxPos;
 				undoStack.push_back(std::move(op));
 				redoStack.clear();
 			}
 
 			int commandCount = (int)job.forward.size();
 			job = BuildJob();
-			abStep("updateJob complete commands=%d falseReturns=%d undoable=%d", commandCount,
-			       g_abRefusedCommands, undoable ? 1 : 0);
+			abStep("updateJob complete commands=%d falseReturns=%d undoable=%d replay=%d", commandCount,
+			       g_abRefusedCommands, undoable ? 1 : 0, replay ? 1 : 0);
 			// The native entry point returns false both on refusal and when it
 			// successfully hands the command to the server, so it is not a
 			// verdict. Live test on 1.16.40.02 placed blocks while returning
 			// false, therefore the build always reports success here.
-			if (undoable)
+			if (replay)
+				chat("%s[AutoBuilder]%s %s complete (%d command(s)).", GREEN, GRAY,
+				     replayRedo ? "Redo" : "Undo", commandCount);
+			else if (undoable)
 				chat("%s[AutoBuilder]%s Build complete (%d command(s)). Undo is available.", GREEN, GRAY, commandCount);
 			else
 				chat("%s[AutoBuilder]%s Air build complete (%d command(s)). Not added to undo.", GREEN, GRAY, commandCount);
@@ -2905,6 +3186,9 @@ void AutoBuilder::updateJob() {
 		job = BuildJob();
 		break;
 	}
+
+	// Release the forced patches on the same tick the last command drains.
+	syncBuilderPatches();
 }
 
 void AutoBuilder::cancelJob() {
@@ -2919,17 +3203,33 @@ void AutoBuilder::cancelJob() {
 			sendCommand("/tickingarea remove " + name);
 		if (job.probeSent)
 			sendCommand("/setblock " + posToString(job.probePos) + " air");
+		if (job.nearProbeSet)
+			sendCommand("/setblock " + posToString(job.nearProbePos) + " air");
 		if (g_Data.getGuiData() != nullptr)
 			chat("%s[AutoBuilder]%s Build cancelled.", YELLOW, GRAY);
 	}
 
 	pendingCommands.clear();
 	job = BuildJob();
+	pendingUndo = false;
+	pendingRedo = false;
+	syncBuilderPatches();
 }
 
 void AutoBuilder::doUndo() {
-	if (job.active) {
-		chat("%s[AutoBuilder]%s Wait for the current build to finish.", YELLOW, GRAY);
+	if (job.active || !pendingCommands.empty()) {
+		// Remember the press instead of dropping it. The current job may be in
+		// its final settle/removal stage, and a second key press should not be
+		// required just because the queue drained a few ticks later. A build
+		// that is still running will only become undoable when it finishes, so
+		// that case is queued as well.
+		if (!undoStack.empty() || (job.active && job.undoable && job.recordUndo)) {
+			pendingUndo = true;
+			pendingRedo = false;
+			chat("%s[AutoBuilder]%s Undo queued; it will run when the current build finishes.", YELLOW, GRAY);
+		} else {
+			chat("%s[AutoBuilder]%s Nothing to undo.", YELLOW, GRAY);
+		}
 		return;
 	}
 
@@ -2938,21 +3238,34 @@ void AutoBuilder::doUndo() {
 		return;
 	}
 
+	pendingUndo = false;
+	pendingRedo = false;
+
 	BuildOp op = std::move(undoStack.back());
 	undoStack.pop_back();
-
-	for (const std::string& command : op.backward)
-		enqueue(command);
-
-	int commandCount = (int)op.backward.size();
 	redoStack.push_back(std::move(op));
 
-	chat("%s[AutoBuilder]%s Undo queued (%d command(s)).", GREEN, GRAY, commandCount);
+	// Replay through beginJob instead of dumping the commands straight into the
+	// queue: this creates the same ticking area the original build used and
+	// waits for the far chunks to load, otherwise /fill ... air silently does
+	// nothing outside the player's load range.
+	const BuildOp& replay = redoStack.back();
+	vec3_ti probePos = replay.maxPos.add(0, 1, 0);
+	if (probePos.y > 255)
+		probePos = replay.maxPos.add(1, 0, 0);
+	beginJob(replay.backward, replay.forward, replay.minPos, replay.maxPos, probePos,
+	         "structure_void", false, false, true, false);
 }
 
 void AutoBuilder::doRedo() {
-	if (job.active) {
-		chat("%s[AutoBuilder]%s Wait for the current build to finish.", YELLOW, GRAY);
+	if (job.active || !pendingCommands.empty()) {
+		if (!redoStack.empty()) {
+			pendingRedo = true;
+			pendingUndo = false;
+			chat("%s[AutoBuilder]%s Redo queued; it will run when the current build finishes.", YELLOW, GRAY);
+		} else {
+			chat("%s[AutoBuilder]%s Nothing to redo.", YELLOW, GRAY);
+		}
 		return;
 	}
 
@@ -2961,16 +3274,21 @@ void AutoBuilder::doRedo() {
 		return;
 	}
 
+	pendingUndo = false;
+	pendingRedo = false;
+
 	BuildOp op = std::move(redoStack.back());
 	redoStack.pop_back();
-
-	for (const std::string& command : op.forward)
-		enqueue(command);
-
-	int commandCount = (int)op.forward.size();
 	undoStack.push_back(std::move(op));
 
-	chat("%s[AutoBuilder]%s Redo queued (%d command(s)).", GREEN, GRAY, commandCount);
+	// Same as undo: redo re-applies the forward commands through a job so a
+	// distant build is covered by a ticking area again.
+	const BuildOp& replay = undoStack.back();
+	vec3_ti probePos = replay.maxPos.add(0, 1, 0);
+	if (probePos.y > 255)
+		probePos = replay.maxPos.add(1, 0, 0);
+	beginJob(replay.forward, replay.backward, replay.minPos, replay.maxPos, probePos,
+	         "structure_void", false, false, true, true);
 }
 
 void AutoBuilder::onEnable() {
@@ -2997,6 +3315,8 @@ void AutoBuilder::onEnable() {
 	prevRedoButton = false;
 	prevZ = false;
 	prevY = false;
+	pendingUndo = false;
+	pendingRedo = false;
 	senderDisabled = false;
 
 	// Restart sender discovery for this session. The render hook feeds the live
@@ -3041,6 +3361,10 @@ void AutoBuilder::onEnable() {
 			chat("%s[AutoBuilder]%s Log file: %s", GRAY, WHITE, g_abLogPath);
 		}
 	}
+
+	// A job may have been queued before this module was disabled and the game
+	// restarted the DLL; re-apply the command-limit patches for it.
+	syncBuilderPatches();
 }
 
 void AutoBuilder::onDisable() {
@@ -3059,6 +3383,19 @@ void AutoBuilder::onDisable() {
 		RemoveVectoredExceptionHandler(g_abVehHandle);
 		g_abVehHandle = nullptr;
 	}
+
+	// The build is paused while the module is off, so nothing needs the lifted
+	// command limits. Releasing them keeps the game in its normal state until
+	// the module is enabled again (which re-applies them via syncBuilderPatches).
+	if (builderPatchesHeld) {
+		builderPatchesHeld = false;
+		ModManager::setAutoBuilderFill(false);
+	}
+	if (builderTickingHeld) {
+		builderTickingHeld = false;
+		ModManager::setAutoBuilderTicking(false);
+	}
+
 	abLog("AutoBuilder disabled");
 }
 
@@ -3081,9 +3418,12 @@ void AutoBuilder::onTick(C_GameMode* gm) {
 			job = BuildJob();
 			undoStack.clear();
 			redoStack.clear();
+			pendingUndo = false;
+			pendingRedo = false;
 			hasAnchor = false;
 			clickCaptured = false;
 			rightHeld = false;
+			syncBuilderPatches();
 		}
 	}
 
@@ -3120,11 +3460,26 @@ void AutoBuilder::onTick(C_GameMode* gm) {
 	// One-shot buffer reset. Clears queued commands and aborts a running job.
 	if (resetBuffer) {
 		resetBuffer = false;
+		pendingUndo = false;
+		pendingRedo = false;
 		bool hadWork = job.active || !pendingCommands.empty();
 		cancelJob();
 		pendingCommands.clear();
 		job = BuildJob();
 		chat("%s[AutoBuilder]%s %s", GREEN, GRAY, hadWork ? "Buffer reset." : "Buffer is already empty.");
+	}
+
+	// Execute a remembered Undo/Redo press as soon as the previous job has
+	// fully finished. This is what makes one press enough even when the user
+	// hits the key while the build is in its final removal stage.
+	if (!job.active && pendingCommands.empty()) {
+		if (pendingUndo) {
+			pendingUndo = false;
+			doUndo();
+		} else if (pendingRedo) {
+			pendingRedo = false;
+			doRedo();
+		}
 	}
 
 	// "Import schematic" acts as a one-shot button, like Undo / Redo.

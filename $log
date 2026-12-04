@@ -1,0 +1,1067 @@
+IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\dump_vtables.py:80: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  func = idaapi.get_func(fn)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x86-vtables.json vtables 1010 float_hits 0
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\dump_funcs.py:55: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = ida_funcs.get_func(xref)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x86-funcs.json ci_xrefs 2
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+232587264 28392 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+367067136            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x64_fp.py:46: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = idaapi.get_func(hit)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x64-fp.json ok 123 missing 32
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+232587264 28392 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+367067136            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x64_fp.py:53: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = idaapi.get_func(hit)
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x64_fp.py:19: DeprecationWarning: getseg() is deprecated, use get_segment_info()
+  seg = idaapi.getseg(ea)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x64-fp.json ok 123 missing 32
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:48: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = idaapi.get_func(ea)
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:106: DeprecationWarning: getseg() is deprecated, use get_segment_info()
+  seg = idaapi.getseg(ea)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x86-match.json matched 11 / 123 gm 0x258220c
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:67: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = idaapi.get_func(ea)
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:129: DeprecationWarning: getseg() is deprecated, use get_segment_info()
+  seg = idaapi.getseg(ea)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x86-match.json matched 11 / 123 gm 0x258220c
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:67: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = idaapi.get_func(ea)
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:120: DeprecationWarning: get_segm_by_name() is deprecated, use get_segment_ea_by_name()
+  text = idaapi.get_segm_by_name(".text")
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:67: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = idaapi.get_func(ea)
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:120: DeprecationWarning: get_segm_by_name() is deprecated, use get_segment_ea_by_name()
+  text = idaapi.get_segm_by_name(".text")
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_x86_match.py:135: DeprecationWarning: getseg() is deprecated, use get_segment_info()
+  seg = idaapi.getseg(ea)
+WROTE C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\x86-match.json matched 14 / 123 gm 0x258220c
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...IDA Assist: Skipping initialization in batch mode
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+134217728 16384 8192 allocating memory for b-tree...
+179699712 21936 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+314179584            total memory allocated
+
+Loading processor module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll for metapc...OK
+Loading type libraries...
+Autoanalysis subsystem has been initialized.
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+Using type parser: clang version 21.1.5
+Database for file 'Minecraft.Windows.exe' has been loaded.
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261001)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (3/3 components initialized)
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\bindiff8_ida64.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida.dll: can't load file
+
+LoadLibrary(C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll) error: The specified module could not be found.
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\binexport12_ida64.dll: can't load file
+Hex-rays version 9.5.0.261001 has been detected, gooMBA plugin ready to use
+C:\Users\Max\AppData\Roaming\Hex-Rays\IDA Pro\plugins\mcp-plugin.py: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+Traceback (most recent call last):
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 855, in _ida_exec_script
+    ns = _dispatch(path, g)
+         ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 820, in _dispatch
+    return _run_in_place(path, g)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 762, in _run_in_place
+    exec(_compile_file(path), g)
+         ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\python\ida_idaapi.py", line 740, in _compile_file
+    with open(path, 'rb') as fin:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Max\\AppData\\Roaming\\Hex-Rays\\IDA Pro\\plugins\\mcp-plugin.py'
+
+SigFinderIDA: loaded. Shortcut: Ctrl+Alt+S
+Using type parser: clang version 21.1.5
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_ci.py:23: DeprecationWarning: get_func() is deprecated, use get_func_start or get_func_entry_info()
+  fn = ida_funcs.get_func(xr)
+C:\Users\Max\Documents\GitHub\Horion_Reborn\MCBE_UWP_x86\1.16.40.02\tools\ida_ci.py:49: DeprecationWarning: get_segm_by_name() is deprecated, use get_segment_ea_by_name()
+  text = idaapi.get_segm_by_name(".text")
+callers 1 ver None magic 8
+Flushing buffers, please wait...ok
+SigFinderIDA: unloaded.
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module C:\Users\Max\Desktop\M\Programs\IDA_PRO_9.5\procs\pc.dll...

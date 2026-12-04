@@ -449,7 +449,11 @@ void AutoCordsTest::onEnable() {
 	resetSelection();
 	hasClicked = false;
 
-	g_Data.getGuiData()->displayClientMessageF(
+	C_GuiData* gui = g_Data.getGuiData();
+	if (gui == nullptr)
+		return;
+
+	gui->displayClientMessageF(
 		"%s[AutoCords]%s is a tool to simplify working with "
 		"relative coordinates for command blocks, or creating structure blocks. "
 		"First click must be on a command or structure block, then click on other points. "
@@ -457,7 +461,7 @@ void AutoCordsTest::onEnable() {
 		YELLOW, GRAY, s_modeNames[(int)currentMode]);
 
 	if (giveBlockItem) {
-		g_Data.getGuiData()->displayClientMessageF(
+		gui->displayClientMessageF(
 			"%s[AutoCords]%s Give block item is ON: after finishing selection, "
 			"your currently selected hotbar item will be overwritten using %cnbt load.",
 			YELLOW, GRAY, cmdMgr->prefix);

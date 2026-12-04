@@ -221,8 +221,14 @@ void Hooks::Init() {
 		void* autoComplete = reinterpret_cast<void*>(FindSignature("48 8B C4 55 57 41 56 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? 48 C7 45 ?? FE FF FF FF 48 89 58 ?? 48 89 70 ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 ?? 41 8B F9"));
 		g_Hooks.PleaseAutoCompleteHook = std::make_unique<FuncHook>(autoComplete, Hooks::PleaseAutoComplete);
 
-		uintptr_t** packetSenderVtable = reinterpret_cast<uintptr_t**>(*(uintptr_t*)g_Data.getClientInstance()->loopbackPacketSender);
-		g_Hooks.LoopbackPacketSender_sendToServerHook = std::make_unique<FuncHook>(packetSenderVtable[2], Hooks::LoopbackPacketSender_sendToServer);
+		C_ClientInstance* ci = g_Data.getClientInstance();
+		void* loopbackSender = ci != nullptr ? ci->loopbackPacketSender : nullptr;
+		if (loopbackSender != nullptr) {
+			uintptr_t** packetSenderVtable = reinterpret_cast<uintptr_t**>(*(uintptr_t*)loopbackSender);
+			g_Hooks.LoopbackPacketSender_sendToServerHook = std::make_unique<FuncHook>(packetSenderVtable[2], Hooks::LoopbackPacketSender_sendToServer);
+		} else {
+			logF("LoopbackPacketSender not ready, hook skipped");
+		}
 
 		void* getFov = reinterpret_cast<void*>(FindSignature("40 53 48 83 EC 70 0F 29 7C 24 ? 44 0F 29 4C 24 ? 48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 ? F3 0F 10 3D ? ? ? ? 44 0F"));
 		g_Hooks.LevelRendererPlayer_getFovHook = std::make_unique<FuncHook>(getFov, Hooks::LevelRendererPlayer_getFov);
@@ -338,7 +344,7 @@ void Hooks::GameMode_tick(C_GameMode* _this) {
 
 	abMarkGameThread();
 	GameData::updateGameData(_this);
-	if (_this->player == g_Data.getLocalPlayer() && _this->player != nullptr) {
+	if (_this->player != nullptr && _this->player == g_Data.getLocalPlayer()) {
 		moduleMgr->onTick(_this);
 	}
 
@@ -352,7 +358,7 @@ void Hooks::SurvivalMode_tick(C_GameMode* _this) {
 	oTick(_this);
 	abMarkGameThread();
 	GameData::updateGameData(_this);
-	if (_this->player == g_Data.getLocalPlayer() && _this->player != nullptr) {
+	if (_this->player != nullptr && _this->player == g_Data.getLocalPlayer()) {
 		moduleMgr->onTick(_this);
 	}
 
@@ -455,7 +461,10 @@ __int64 Hooks::UIScene_render(C_UIScene* uiscene, __int64 screencontext) {
 
 __int64 Hooks::RenderText(__int64 a1, C_MinecraftUIRenderContext* renderCtx) {
 	static auto oText = g_Hooks.RenderTextHook->GetFastcall<__int64, __int64, C_MinecraftUIRenderContext*>();
-	C_GuiData* dat = g_Data.getClientInstance()->getGuiData();
+	C_ClientInstance* ci = g_Data.getClientInstance();
+	C_GuiData* dat = ci != nullptr ? ci->getGuiData() : nullptr;
+	if (dat == nullptr)
+		return oText(a1, renderCtx);
 
 	DrawUtils::setCtx(renderCtx, dat);
 
@@ -505,7 +514,7 @@ __int64 Hooks::RenderText(__int64 a1, C_MinecraftUIRenderContext* renderCtx) {
 
 	g_Data.frameCount++;
 
-	auto wid = g_Data.getClientInstance()->getGuiData()->windowSize;
+	auto wid = dat->windowSize;
 
 	// Call PreRender() functions
 	moduleMgr->onPreRender(renderCtx);
@@ -678,10 +687,12 @@ __int64 Hooks::RenderText(__int64 a1, C_MinecraftUIRenderContext* renderCtx) {
 				static constexpr bool isOnRightSide = true;
 
 				float yOffset = 0;  // Offset of next Text
-				vec2_t windowSize = g_Data.getClientInstance()->getGuiData()->windowSize;
-				vec2_t windowSizeReal = g_Data.getClientInstance()->getGuiData()->windowSizeReal;
+				vec2_t windowSize = dat->windowSize;
+				vec2_t windowSizeReal = dat->windowSizeReal;
 
-				vec2_t mousePos = *g_Data.getClientInstance()->getMousePos();
+				vec2_t mousePos(0.f, 0.f);
+				if (vec2_t* rawMouse = g_Data.getClientInstance()->getMousePos())
+					mousePos = *rawMouse;
 				mousePos.div(windowSizeReal);
 				mousePos.mul(windowSize);
 
@@ -1367,9 +1378,14 @@ __int64 Hooks::LevelRenderer_renderLevel(__int64 _this, __int64 a2, __int64 a3) 
 
 	auto ret = oFunc(_this, a2, a3);
 
-	DrawUtils::setGameRenderContext(a2);
-	moduleMgr->onLevelRender();
-	DrawUtils::setGameRenderContext(0);
+	// During a level transition the client instance can be missing for a
+	// frame. Do not walk module render code in that state; several modules
+	// dereference the client/level renderer directly.
+	if (g_Data.getClientInstance() != nullptr) {
+		DrawUtils::setGameRenderContext(a2);
+		moduleMgr->onLevelRender();
+		DrawUtils::setGameRenderContext(0);
+	}
 
 	return ret;
 }
@@ -2148,7 +2164,12 @@ void Hooks::LocalPlayer__updateFromCamera(__int64 a1, C_Camera* camera) {
 
 		return;
 	}
-	if (noHurtcamMod->isEnabled() && g_Data.isInGame() && g_Data.getLocalPlayer()->isAlive()) {
+	if (noHurtcamMod->isEnabled() && g_Data.isInGame()) {
+		C_LocalPlayer* local = g_Data.getLocalPlayer();
+		if (local == nullptr || !local->isAlive()) {
+			func(a1, camera);
+			return;
+		}
 		vec2_t rot;
 		camera->getPlayerRotation(&rot);
 		if (camera->facesPlayerFront) {

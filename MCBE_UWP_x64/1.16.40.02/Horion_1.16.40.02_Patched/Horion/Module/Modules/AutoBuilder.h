@@ -113,10 +113,17 @@ private:
 	bool prevRedoButton = false;
 	bool prevZ = false;
 	bool prevY = false;
+	// A single Undo/Redo press made while the previous job is still finishing
+	// must not be lost: it is remembered and executed as soon as the queue is
+	// empty instead of forcing the user to press the key again.
+	bool pendingUndo = false;
+	bool pendingRedo = false;
 
 	struct BuildOp {
 		std::vector<std::string> forward;
 		std::vector<std::string> backward;
+		vec3_ti minPos{};
+		vec3_ti maxPos{};
 	};
 
 	struct BuildJob {
@@ -127,9 +134,24 @@ private:
 		bool queued = false;
 		bool removeQueued = false;
 		bool undoable = true;  // air builds erase blocks and cannot be undone
+		// Undo/redo replays run through the same ticking-area pipeline but must
+		// not push another entry onto the undo stack.
+		bool recordUndo = true;
+		bool replay = false;
+		bool replayRedo = false;
+		// True when the whole build volume lies within NEAR_BUILD_RADIUS blocks
+		// of the player. Such a build is already inside the loaded area, so no
+		// ticking area, far probe or settle delay is needed even when those
+		// options are enabled.
+		bool nearBuild = false;
 		std::vector<std::string> tickingAreaNames;
 		vec3_ti probePos{};
 		std::string probeTile;
+		// The far chunk is not loaded on the client, so the probe confirms it
+		// server-side: /execute ... detect places a barrier next to the player.
+		vec3_ti nearProbePos{};
+		bool nearProbeSet = false;
+		int probeAttempts = 0;
 		std::vector<std::string> forward;
 		std::vector<std::string> backward;
 		vec3_ti minPos{};
@@ -139,6 +161,10 @@ private:
 	BuildJob job;
 	int tickingAreaCounter = 0;
 	bool senderDisabled = false;
+	// True while this module holds the ModManager /fill and /tickingarea patches
+	// for an active build. The patches are released when the queue is empty.
+	bool builderPatchesHeld = false;
+	bool builderTickingHeld = false;
 	std::deque<std::string> pendingCommands;
 	std::vector<BuildOp> undoStack;
 	std::vector<BuildOp> redoStack;
@@ -189,6 +215,10 @@ private:
 	vec3_ti axisFromView() const;
 	vec3_ti currentDirection() const;
 	bool blockMatches(const vec3_ti& pos, const std::string& tile) const;
+	bool blockIsAir(const vec3_ti& pos) const;
+	// True when the farthest corner of the block volume [minPos, maxPos] is no
+	// farther than NEAR_BUILD_RADIUS from the player.
+	bool isBuildNearPlayer(const vec3_ti& minPos, const vec3_ti& maxPos) const;
 
 	void enqueue(const std::string& command);
 	bool sendCommand(const std::string& command);
@@ -203,9 +233,12 @@ private:
 	void resetAfterCrash();
 	void beginLine(const vec3_ti& start);
 	void beginCuboid(const vec3_ti& a, const vec3_ti& b);
-	void beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable);
+	void beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable, bool recordUndo = true, bool replay = false, bool replayRedo = false);
 	void updateJob();
 	void cancelJob();
+	// Keeps the ModManager /fill and /tickingarea patches applied for as long as
+	// a job or a pending command queue exists.
+	void syncBuilderPatches();
 
 	vec3_ti schematicOrigin() const;
 	bool importSchematicFile(const std::wstring& path);

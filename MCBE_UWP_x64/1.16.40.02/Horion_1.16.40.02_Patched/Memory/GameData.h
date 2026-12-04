@@ -32,7 +32,8 @@ enum GAMEVERSION : int {
 	g_1_16_0 = 0,
 	g_1_16_1 = 1,
 	g_1_16_10 = 10,
-	g_1_16_20 = 20
+	g_1_16_20 = 20,
+	g_1_16_40 = 40
 };
 
 struct HorionDataPacket {
@@ -218,7 +219,12 @@ public:
 	};
 	inline void* getDllModule() { return hDllInst; };
 	inline C_ClientInstance* getClientInstance() { return clientInstance; };
-	inline C_GuiData* getGuiData() { return clientInstance->getGuiData(); };
+	// The client instance is read from a pointer chain every tick. During a
+	// level transition that chain can briefly resolve to null (or before the
+	// game has created the instance at all when Horion is injected early), so
+	// these accessors must never dereference it blindly. A null client simply
+	// means "not in a world yet".
+	inline C_GuiData* getGuiData() { return clientInstance != nullptr ? clientInstance->getGuiData() : nullptr; };
 	inline C_LocalPlayer* getLocalPlayer() {
 		/*#ifdef _BETA
 		unsigned int converted = networkedData.localPlayerOffset ^ networkedData.xorKey;
@@ -228,6 +234,11 @@ public:
 			localPlayer = *reinterpret_cast<C_LocalPlayer**>(reinterpret_cast<__int64>(clientInstance) + converted);
 		
 		#else*/
+		if (clientInstance == nullptr) {
+			localPlayer = nullptr;
+			gameMode = nullptr;
+			return nullptr;
+		}
 		localPlayer = clientInstance->localPlayer;
 		
 		//#endif

@@ -55,6 +55,7 @@
 #include "Modules/Jetpack.h"
 #include "Modules/Killaura.h"
 #include "Modules/MidClick.h"
+#include "Modules/ModManager.h"
 #include "Modules/Module.h"
 #include "Modules/NameTags.h"
 #include "Modules/NoFall.h"

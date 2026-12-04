@@ -198,6 +198,8 @@ add_library(Horion SHARED
         Horion/Module/Modules/Killaura.h
         Horion/Module/Modules/MidClick.cpp
         Horion/Module/Modules/MidClick.h
+        Horion/Module/Modules/ModManager.cpp
+        Horion/Module/Modules/ModManager.h
         Horion/Module/Modules/Module.cpp
         Horion/Module/Modules/Module.h
         Horion/Module/Modules/NameTags.cpp

@@ -17,6 +17,13 @@ void GameData::retrieveClientInstance() {
 			logF("clinet: %llX", clientInstanceOffset);
 		}
 	}
+	if (clientInstanceOffset == 0x0 || g_Data.gameModule == nullptr || g_Data.slimMem == nullptr) {
+		// Signature was not found (or init has not run yet). Do not read from
+		// ptrBase + 0, that is not a client instance.
+		g_Data.clientInstance = nullptr;
+		return;
+	}
+
 	g_Data.clientInstance = reinterpret_cast<C_ClientInstance*>(g_Data.slimMem->ReadPtr<uintptr_t*>(g_Data.gameModule->ptrBase + clientInstanceOffset, {0x0, 0x0, 0x380, 0x10}));
 
 #ifdef _DEBUG
@@ -29,19 +36,50 @@ void GameData::checkGameVersion() {
 	static uintptr_t sigOffset = 0;
 	if (sigOffset == 0)
 		sigOffset = FindSignature("48 8D 1D ?? ?? ?? ?? 8B 04 0A 39 05 ?? ?? ?? ?? 0F 8F ?? ?? ?? ?? 4C 8B CB 48 83 3D ?? ?? ?? ?? 10 4C 0F 43 0D ?? ?? ?? ??");
-	int offset = *reinterpret_cast<int*>((sigOffset + 3));
-	std::string ver = reinterpret_cast<TextHolder*>(sigOffset + offset + 7)->getText();
-	auto lastDot = ver.find_last_of(".");
-	if (lastDot == std::string::npos || lastDot >= ver.size() - 1) {
-		this->version = static_cast<GAMEVERSION>(0);
+
+	// If the signature is missing, do not dereference address 3. This binary is
+	// built for 1.16.40.02, so that is the safe fallback.
+	if (sigOffset == 0) {
+		this->version = GAMEVERSION::g_1_16_40;
 		return;
 	}
 
-	int num = std::stoi(ver.substr(lastDot + 1));
-	this->version = static_cast<GAMEVERSION>(num);
+	int offset = *reinterpret_cast<int*>((sigOffset + 3));
+	TextHolder* versionText = reinterpret_cast<TextHolder*>(sigOffset + offset + 7);
+	char* raw = versionText->getText();
+
+	// Horion can be injected before the main menu, while the game has not
+	// filled in its version string yet. The old code stored g_1_16_0 (0) in
+	// that case. Later, on world entry, SDK getters such as
+	// C_Player::getSupplies() see version == g_1_16_0 and pick the 1.16.0
+	// signature, which does not exist in 1.16.40; FindSignature returns null
+	// and the getter dereferences it. Never leave the version at 0 here: use
+	// the version this binary was built for when the string is empty or
+	// unparsable.
+	int num = 0;
+	if (raw != nullptr) {
+		std::string ver(raw);
+		auto lastDot = ver.find_last_of(".");
+		if (lastDot != std::string::npos && lastDot + 1 < ver.size()) {
+			try {
+				num = std::stoi(ver.substr(lastDot + 1));
+			} catch (...) {
+				num = 0;
+			}
+		}
+	}
+
+	if (num > 0) {
+		this->version = static_cast<GAMEVERSION>(num);
+	} else {
+		this->version = GAMEVERSION::g_1_16_40;
+		logF("checkGameVersion: version string not ready, using 1.16.40");
+	}
 }
 
 bool GameData::canUseMoveKeys() {
+	if (g_Data.clientInstance == nullptr)
+		return false;
 	MinecraftGame* mc = g_Data.clientInstance->minecraftGame;
 	if (mc == nullptr) {
 		return false;
