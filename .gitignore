@@ -1,3 +1,21 @@
 /TMP
 /ETC
 /$log
+
+# Experimental x86 BuildHelper port: keep build caches and generated files out
+# of git. The project has its own .gitignore; these rules are a repository-root
+# safety net so GitHub Desktop never lists them as new files.
+/MCBE_UWP_x86/**/cmake-build-*/
+/MCBE_UWP_x86/**/.vs/
+/MCBE_UWP_x86/**/CMakeFiles/
+/MCBE_UWP_x86/**/CMakeCache.txt
+/MCBE_UWP_x86/**/cmake_install.cmake
+/MCBE_UWP_x86/**/CTestTestfile.cmake
+/MCBE_UWP_x86/**/Testing/
+/MCBE_UWP_x86/**/Win32/obj/
+/MCBE_UWP_x86/**/Win32/Debug/
+/MCBE_UWP_x86/**/Win32/Release/
+/MCBE_UWP_x86/**/__pycache__/
+/MCBE_UWP_x86/**/*.pyc
+/MCBE_UWP_x86/**/*.log
+/MCBE_UWP_x86/**/*.tmp
