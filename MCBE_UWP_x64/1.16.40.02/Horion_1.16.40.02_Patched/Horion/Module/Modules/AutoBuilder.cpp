@@ -58,12 +58,22 @@ static constexpr int BUILD_SETTLE_TICKS = 10;   // let /fill finish before remov
 // player's loaded area. Ticking area and far probe are pointless for it and
 // only add latency, so both are skipped even when their settings are enabled.
 static constexpr float NEAR_BUILD_RADIUS = 25.0f;
+// Shape limits keep a typo from generating an unusable number of commands.
+static constexpr int MAX_SHAPE_DIM = 256;      // cube length/width/height
+static constexpr int MAX_SPHERE_RADIUS = 64;   // sphere radius
 
 // Set to 1 only while debugging AutoBuilder. When 0 the high-frequency STEP and
-// command traces are compiled out; crash (VEH) lines are still written so a
-// fault can be located. Flip to 1 and rebuild to get the full trace again.
+// command traces are compiled out. Flip to 1 and rebuild to get the full trace
+// back (also set AB_LOG_ENABLED below).
 #ifndef AB_DEBUG_LOG
 #define AB_DEBUG_LOG 0
+#endif
+
+// Master switch for the log file itself. Release builds keep this at 0: nothing
+// is written and autobuilder_log.txt is not created. Set to 1 (together with
+// AB_DEBUG_LOG) only for diagnosis.
+#ifndef AB_LOG_ENABLED
+#define AB_LOG_ENABLED 0
 #endif
 
 // ModManager applies the same byte patches that AutoModificator used to apply.
@@ -94,6 +104,7 @@ static volatile LONG g_abVehCount = 0;
 static PVOID g_abVehHandle = nullptr;
 
 static void abWriteLine(const char* text) {
+#if AB_LOG_ENABLED
 	FILE* f = nullptr;
 	if (fopen_s(&f, g_abLogPath, "a") != 0 || f == nullptr)
 		return;
@@ -104,9 +115,13 @@ static void abWriteLine(const char* text) {
 	        st.wMilliseconds, (unsigned long)GetCurrentThreadId(), text);
 	fflush(f);
 	fclose(f);
+#else
+	(void)text;
+#endif
 }
 
 static void abLogAlways(const char* fmt, ...) {
+#if AB_LOG_ENABLED
 	if (g_abLogPath[0] == 0 || fmt == nullptr)
 		return;
 	if (InterlockedCompareExchange(&g_abLogLock, 1, 0) != 0)
@@ -120,10 +135,13 @@ static void abLogAlways(const char* fmt, ...) {
 
 	abWriteLine(msg);
 	InterlockedExchange(&g_abLogLock, 0);
+#else
+	(void)fmt;
+#endif
 }
 
 static void abLog(const char* fmt, ...) {
-#if AB_DEBUG_LOG
+#if AB_DEBUG_LOG && AB_LOG_ENABLED
 	if (g_abLogPath[0] == 0 || fmt == nullptr)
 		return;
 	if (InterlockedCompareExchange(&g_abLogLock, 1, 0) != 0)
@@ -152,7 +170,7 @@ static void abStep(const char* fmt, ...) {
 	// Keep the last step up to date so the crash handler can report where a
 	// fault happened, but only write the trace while debugging.
 	strncpy_s(g_abLastStep, msg, _TRUNCATE);
-#if AB_DEBUG_LOG
+#if AB_DEBUG_LOG && AB_LOG_ENABLED
 	abLogAlways("STEP %s", msg);
 #endif
 }
@@ -993,7 +1011,11 @@ bool AutoBuilder::shouldSuppressPlacement() {
 
 	// Only sticky corner selection by the clicked block needs the vanilla
 	// placement suppressed; with the face offset the held block lands where the
-	// player expects it.
+	// player expects it. Shapes also suppress it: the shape's own /fill commands
+	// place every block, and for a sphere the click position is the bounding-box
+	// corner, which is outside the sphere and would otherwise leave a stray block.
+	if (isEnabled() && isShapesMode())
+		return true;
 	return isEnabled() && isStickyMode() && noBlockPlace && !stickyFaceOffset;
 }
 
@@ -1340,16 +1362,21 @@ static LONG NTAPI abVehHandler(PEXCEPTION_POINTERS info) {
 
 
 AutoBuilder::AutoBuilder()
-	: IModule(0, Category::WORLD, "Builds lines and cuboids with /fill and /setblock") {
+	: IModule(0, Category::WORLD, "Builds lines, cuboids and shapes with /fill and /setblock") {
 	// Mode switch at the very top. It replaces the old "Sticky mode" checkbox:
 	// Line builds lines/plates, Sticky selects two corners, Schematic handles
-	// imported builds. Only the settings of the active mode are drawn.
-	static const char* buildModeLabels[] = {"Line", "Sticky", "Schematic"};
-	registerModeSetting("Mode", &buildMode, buildModeLabels, 3, buildMode);
+	// imported builds, Shapes builds cubes and spheres. Only the settings of the
+	// active mode are drawn.
+	static const char* buildModeLabels[] = {"Line", "Sticky", "Schematic", "Shapes"};
+	registerModeSetting("Mode", &buildMode, buildModeLabels, 4, buildMode);
+	registerSeparatorSetting("");
 
 	auto lineMode = [this]() { return buildMode == 0; };
 	auto stickyMode = [this]() { return buildMode == 1; };
 	auto schematicMode = [this]() { return buildMode == 2; };
+	auto shapesMode = [this]() { return buildMode == 3; };
+	auto cubeShape = [this]() { return buildMode == 3 && shapeType == 0; };
+	auto sphereShape = [this]() { return buildMode == 3 && shapeType == 1; };
 	auto buildsBlocks = [this]() { return buildMode != 2; };
 
 	// Common options stay above the mode-specific block, so their position does
@@ -1357,6 +1384,7 @@ AutoBuilder::AutoBuilder()
 	registerBoolSetting("Chat messages", &chatMessages, chatMessages);
 	registerBoolSetting("Ticking area", &useTickingArea, useTickingArea);
 	registerBoolSetting("Probe far end", &probeFarEnd, probeFarEnd);
+	registerSeparatorSetting("");
 	registerIntSetting("Commands/tick", &commandsPerTick, commandsPerTick, 1, 100);
 
 	// ------------------------------------------------------------------- Line
@@ -1368,6 +1396,8 @@ AutoBuilder::AutoBuilder()
 	registerBoolSetting("Vertical direction", &verticalDirection, verticalDirection)->visibleWhen = lineMode;
 
 	// ----------------------------------------------------------------- Sticky
+	static const char* stickyTypeLabels[] = {"Solid", "Hollow", "Frame"};
+	registerModeSetting("Sticky type", &stickyType, stickyTypeLabels, 3, stickyType)->visibleWhen = stickyMode;
 	registerBoolSetting("Corner on face side", &stickyFaceOffset, stickyFaceOffset)->visibleWhen = stickyMode;
 	registerBoolSetting("No block place", &noBlockPlace, noBlockPlace)->visibleWhen = stickyMode;
 
@@ -1395,8 +1425,28 @@ AutoBuilder::AutoBuilder()
 
 	registerTextSetting("Schematic path", &schematicPath, schematicPath)->visibleWhen = schematicMode;
 
+	// ----------------------------------------------------------------- Shapes
+	// Cube: length = +X, width = +Z, height = +Y. Hollow builds the six walls
+	// only (interior untouched); Frame builds the twelve edges only. Sphere:
+	// radius is a text field, Solid fills the volume, Hollow builds the shell.
+	static const char* shapeLabels[] = {"Cube", "Sphere"};
+	static const char* cubeTypeLabels[] = {"Solid", "Hollow", "Frame"};
+	static const char* sphereTypeLabels[] = {"Solid", "Hollow"};
+	registerModeSetting("Shape", &shapeType, shapeLabels, 2, shapeType)->visibleWhen = shapesMode;
+	registerModeSetting("Cube type", &cubeType, cubeTypeLabels, 3, cubeType)->visibleWhen = cubeShape;
+	registerTextSetting("Cube length", &cubeLengthText, cubeLengthText)->visibleWhen = cubeShape;
+	registerTextSetting("Cube width", &cubeWidthText, cubeWidthText)->visibleWhen = cubeShape;
+	registerTextSetting("Cube height", &cubeHeightText, cubeHeightText)->visibleWhen = cubeShape;
+	registerTextSetting("Sphere radius", &sphereRadiusText, sphereRadiusText)->visibleWhen = sphereShape;
+	registerModeSetting("Sphere type", &sphereType, sphereTypeLabels, 2, sphereType)->visibleWhen = sphereShape;
+	static const char* squashAxisLabels[] = {"X", "Y", "Z"};
+	static const char* squashAxis2Labels[] = {"None", "X", "Y", "Z"};
+	registerIntSetting("Sphere squash %", &sphereSquash, sphereSquash, 0, 100)->visibleWhen = sphereShape;
+	registerModeSetting("Squash axis", &sphereSquashAxis, squashAxisLabels, 3, sphereSquashAxis)->visibleWhen = sphereShape;
+	registerModeSetting("Squash axis 2", &sphereSquashAxis2, squashAxis2Labels, 4, sphereSquashAxis2)->visibleWhen = sphereShape;
+
 	// ----------------------------------------------------------- Block selection
-	// Line and sticky both place blocks; schematic takes ids from the file.
+	// Line, sticky and shapes place blocks; schematic takes ids from the file.
 	registerTextSetting("Block id", &blockText, blockText)->visibleWhen = buildsBlocks;
 	registerTextSetting("Block data / direction", &blockDataText, blockDataText)->visibleWhen = buildsBlocks;
 	registerBoolSetting("Air when no block", &airWhenNoBlock, airWhenNoBlock)->visibleWhen = buildsBlocks;
@@ -1782,12 +1832,35 @@ bool AutoBuilder::blockIsAir(const vec3_ti& pos) const {
 // The build volume is [minPos, maxPos] in block coordinates, so every block
 // spans [pos, pos + 1]. Distance is separable per axis: the farthest point of
 // the box is built from the axis endpoint that is farthest from the player.
-bool AutoBuilder::isBuildNearPlayer(const vec3_ti& minPos, const vec3_ti& maxPos) const {
+bool AutoBuilder::isBuildNearPlayer(const vec3_ti& minPos, const vec3_ti& maxPos, bool sphereShape) const {
 	auto lp = g_Data.getLocalPlayer();
 	if (lp == nullptr || lp->getPos() == nullptr)
 		return false;
 
 	const vec3_t* p = lp->getPos();
+
+	// A sphere's bounding-box corner lies outside the shape, so the AABB test
+	// would wrongly treat a nearby sphere as distant. Its real farthest point is
+	// center + the largest semi-axis; the voxel shape is contained in that ball.
+	// A flattened sphere has different extents per axis, so take the largest of
+	// the three half-extents instead of assuming the X one.
+	if (sphereShape) {
+		const float cx = (minPos.x + maxPos.x) * 0.5f;
+		const float cy = (minPos.y + maxPos.y) * 0.5f;
+		const float cz = (minPos.z + maxPos.z) * 0.5f;
+		const float rx = (maxPos.x - minPos.x) * 0.5f;
+		const float ry = (maxPos.y - minPos.y) * 0.5f;
+		const float rz = (maxPos.z - minPos.z) * 0.5f;
+		const float radius = std::max(rx, std::max(ry, rz));
+		const float dx = p->x - cx;
+		const float dy = p->y - cy;
+		const float dz = p->z - cz;
+		return std::sqrt(dx * dx + dy * dy + dz * dz) + radius <= NEAR_BUILD_RADIUS;
+	}
+
+	// The build volume is [minPos, maxPos] in block coordinates, so every block
+	// spans [pos, pos + 1]. Distance is separable per axis: the farthest point of
+	// the box is built from the axis endpoint that is farthest from the player.
 	const float dx = std::max(std::fabs(p->x - (float)minPos.x),
 	                          std::fabs(p->x - (float)(maxPos.x + 1)));
 	const float dy = std::max(std::fabs(p->y - (float)minPos.y),
@@ -2376,7 +2449,9 @@ void AutoBuilder::handleClick(C_GameMode* gm, const vec3_ti& start, const vec3_t
 		}
 	}
 
-	if (isStickyMode()) {
+	if (isShapesMode()) {
+		beginShape(start);
+	} else if (isStickyMode()) {
 		// Default (off): corners are the clicked blocks themselves, like ToolBox.
 		// With "Corner on face side" on, the face offset is used instead.
 		vec3_ti corner = stickyFaceOffset ? start : block;
@@ -2505,7 +2580,7 @@ void AutoBuilder::beginCuboid(const vec3_ti& a, const vec3_ti& b) {
 
 	std::vector<std::string> forward;
 	std::vector<std::string> backward;
-	addFillBox(lo, hi, block, &forward, &backward);
+	addBoxShape(lo, hi, stickyType, block, &forward, &backward);
 	abStep("beginCuboid lo=%d,%d,%d hi=%d,%d,%d forward=%d", lo.x, lo.y, lo.z, hi.x, hi.y,
 	       hi.z, (int)forward.size());
 
@@ -2514,6 +2589,290 @@ void AutoBuilder::beginCuboid(const vec3_ti& a, const vec3_ti& b) {
 		probePos = hi.add(1, 0, 0);
 
 	beginJob(std::move(forward), std::move(backward), lo, hi, probePos, "structure_void", block != "air");
+}
+
+int AutoBuilder::shapeSphereRadius() const {
+	std::string text = trim(sphereRadiusText);
+	int radius = 8;
+	if (!text.empty()) {
+		try {
+			long long value = std::stoll(text);
+			if (value < 1)
+				value = 1;
+			if (value > MAX_SPHERE_RADIUS)
+				value = MAX_SPHERE_RADIUS;
+			radius = static_cast<int>(value);
+		} catch (...) {
+			radius = 8;
+		}
+	}
+	return radius;
+}
+
+// Cube dimensions are typed as text. Invalid or empty input falls back to 8 so a
+// typo never produces a zero-size or absurd build; valid input is clamped.
+void AutoBuilder::shapeCubeDims(int& length, int& width, int& height) const {
+	auto parse = [this](const std::string& text) {
+		const std::string t = trim(text);
+		int value = 8;
+		if (!t.empty()) {
+			try {
+				long long v = std::stoll(t);
+				if (v < 1)
+					v = 1;
+				if (v > MAX_SHAPE_DIM)
+					v = MAX_SHAPE_DIM;
+				value = static_cast<int>(v);
+			} catch (...) {
+				value = 8;
+			}
+		}
+		return value;
+	};
+
+	length = parse(cubeLengthText);
+	width = parse(cubeWidthText);
+	height = parse(cubeHeightText);
+}
+
+// Integer semi-axes of the (possibly flattened) sphere. The flattened axis is
+// shortened by sphereSquash percent; the other two stay at the radius. A squash
+// of 100 makes that axis zero, so the shape collapses into a flat disc.
+void AutoBuilder::sphereSemiAxes(int& sx, int& sy, int& sz) const {
+	const int radius = shapeSphereRadius();
+	sx = sy = sz = radius;
+
+	int squash = sphereSquash;
+	if (squash < 0)
+		squash = 0;
+	if (squash > 100)
+		squash = 100;
+
+	if (squash > 0) {
+		const double scale = 1.0 - (double)squash / 100.0;
+		const int scaled = (int)std::lround((double)radius * scale);
+
+		// At most two axes are flattened. The second selector uses 0 = none and
+		// 1..3 = X/Y/Z; picking the same axis twice is treated as a single axis.
+		bool flatten[3] = {false, false, false};
+		const int primary = (sphereSquashAxis >= 0 && sphereSquashAxis <= 2) ? sphereSquashAxis : 1;
+		flatten[primary] = true;
+		if (sphereSquashAxis2 > 0) {
+			const int secondary = sphereSquashAxis2 - 1;
+			if (secondary >= 0 && secondary <= 2 && secondary != primary)
+				flatten[secondary] = true;
+		}
+
+		if (flatten[0]) sx = scaled;
+		if (flatten[1]) sy = scaled;
+		if (flatten[2]) sz = scaled;
+	}
+
+	if (sx < 0) sx = 0;
+	if (sy < 0) sy = 0;
+	if (sz < 0) sz = 0;
+}
+
+// Bounding box of the shape that beginShape() would build. Used by the preview
+// and to give the job its min/max (near-build check, ticking area, undo).
+bool AutoBuilder::shapeBounds(const vec3_ti& origin, vec3_ti& lo, vec3_ti& hi) const {
+	lo = origin;
+	if (shapeType == 1) {
+		int sx, sy, sz;
+		sphereSemiAxes(sx, sy, sz);
+		hi = origin.add(2 * sx, 2 * sy, 2 * sz);
+	} else {
+		int length, width, height;
+		shapeCubeDims(length, width, height);
+		hi = origin.add(length - 1, height - 1, width - 1);
+	}
+	return true;
+}
+
+void AutoBuilder::addBoxShape(const vec3_ti& lo, const vec3_ti& hi, int type, const std::string& block,
+                              std::vector<std::string>* forward,
+                              std::vector<std::string>* backward) {
+	const int x0 = lo.x;
+	const int y0 = lo.y;
+	const int z0 = lo.z;
+	const int x1 = hi.x;
+	const int y1 = hi.y;
+	const int z1 = hi.z;
+
+	const int dx = x1 - x0 + 1;
+	const int dy = y1 - y0 + 1;
+	const int dz = z1 - z0 + 1;
+
+	// A hollow box needs at least one empty cell inside on every axis, which
+	// requires each side to be at least three blocks. Otherwise the walls would
+	// fill the whole box anyway, so fall back to a solid fill.
+	if (type == 1 && (dx < 3 || dy < 3 || dz < 3))
+		type = 0;
+
+	if (type == 0) {
+		addFill(lo, hi, block, forward, backward);
+		return;
+	}
+
+	if (type == 1) {
+		// Hollow: six one-block-thick walls. The interior is never touched, so
+		// an existing build inside the box survives.
+		addFill(vec3_ti(x0, y0, z0), vec3_ti(x1, y0, z1), block, forward, backward); // bottom
+		addFill(vec3_ti(x0, y1, z0), vec3_ti(x1, y1, z1), block, forward, backward); // top
+		addFill(vec3_ti(x0, y0, z0), vec3_ti(x0, y1, z1), block, forward, backward); // west
+		addFill(vec3_ti(x1, y0, z0), vec3_ti(x1, y1, z1), block, forward, backward); // east
+		addFill(vec3_ti(x0, y0, z0), vec3_ti(x1, y1, z0), block, forward, backward); // north
+		addFill(vec3_ti(x0, y0, z1), vec3_ti(x1, y1, z1), block, forward, backward); // south
+		return;
+	}
+
+	// Frame: the twelve edges of the box.
+	addFill(vec3_ti(x0, y0, z0), vec3_ti(x1, y0, z0), block, forward, backward);
+	addFill(vec3_ti(x0, y0, z1), vec3_ti(x1, y0, z1), block, forward, backward);
+	addFill(vec3_ti(x0, y1, z0), vec3_ti(x1, y1, z0), block, forward, backward);
+	addFill(vec3_ti(x0, y1, z1), vec3_ti(x1, y1, z1), block, forward, backward);
+	addFill(vec3_ti(x0, y0, z0), vec3_ti(x0, y0, z1), block, forward, backward);
+	addFill(vec3_ti(x1, y0, z0), vec3_ti(x1, y0, z1), block, forward, backward);
+	addFill(vec3_ti(x0, y1, z0), vec3_ti(x0, y1, z1), block, forward, backward);
+	addFill(vec3_ti(x1, y1, z0), vec3_ti(x1, y1, z1), block, forward, backward);
+	addFill(vec3_ti(x0, y0, z0), vec3_ti(x0, y1, z0), block, forward, backward);
+	addFill(vec3_ti(x1, y0, z0), vec3_ti(x1, y1, z0), block, forward, backward);
+	addFill(vec3_ti(x0, y0, z1), vec3_ti(x0, y1, z1), block, forward, backward);
+	addFill(vec3_ti(x1, y0, z1), vec3_ti(x1, y1, z1), block, forward, backward);
+}
+
+void AutoBuilder::addCubeShape(const vec3_ti& origin, const std::string& block,
+                               std::vector<std::string>* forward,
+                               std::vector<std::string>* backward) {
+	int length, width, height;
+	shapeCubeDims(length, width, height);
+
+	const vec3_ti lo(origin.x, origin.y, origin.z);
+	const vec3_ti hi(origin.x + length - 1, origin.y + height - 1, origin.z + width - 1);
+	addBoxShape(lo, hi, cubeType, block, forward, backward);
+}
+
+void AutoBuilder::addSphereShape(const vec3_ti& origin, const std::string& block,
+                                 std::vector<std::string>* forward,
+                                 std::vector<std::string>* backward) {
+	int sx, sy, sz;
+	sphereSemiAxes(sx, sy, sz);
+
+	// The shape is anchored at the click: its lowest block along every axis is
+	// at origin, so a 100% flatten along Y becomes a circle on the clicked level
+	// instead of a disc floating above it.
+	const int cx = origin.x + sx;
+	const int cy = origin.y + sy;
+	const int cz = origin.z + sz;
+
+	// Inner semi-axes describe a one-block inset, used for the hollow shell.
+	const int ix = sx > 1 ? sx - 1 : 0;
+	const int iy = sy > 1 ? sy - 1 : 0;
+	const int iz = sz > 1 ? sz - 1 : 0;
+
+	const bool hollow = (sphereType == 1);
+
+	// Normalised distance along an axis. A zero semi-axis admits only offset 0;
+	// any other offset returns 2, which forces the ellipsoid test to fail.
+	auto normTerm = [](int d, int s) -> double {
+		if (s == 0)
+			return d == 0 ? 0.0 : 2.0;
+		return (double)d / (double)s;
+	};
+
+	// One /fill per row along X. Solid fills the whole row; hollow fills the two
+	// shell segments and leaves the inner void untouched, so an existing build
+	// inside the shape survives. At squash 100 the flattened axis has zero
+	// extent and the rows form a flat disc (a ring when hollow).
+	for (int dy = -sy; dy <= sy; dy++) {
+		const double ny = normTerm(dy, sy);
+		for (int dz = -sz; dz <= sz; dz++) {
+			const double nz = normTerm(dz, sz);
+			double remOuter = 1.0 - ny * ny - nz * nz;
+			if (remOuter < -1e-9)
+				continue;
+			if (remOuter < 0.0)
+				remOuter = 0.0;
+
+			const int xo = (int)std::floor((double)sx * std::sqrt(remOuter));
+			const int y = cy + dy;
+			const int z = cz + dz;
+
+			if (!hollow) {
+				addFill(vec3_ti(cx - xo, y, z), vec3_ti(cx + xo, y, z), block, forward, backward);
+				continue;
+			}
+
+			const double iny = normTerm(dy, iy);
+			const double inz = normTerm(dz, iz);
+			double remInner = 1.0 - iny * iny - inz * inz;
+			if (remInner < -1e-9) {
+				// This row lies outside the inner void, so the shell is solid.
+				addFill(vec3_ti(cx - xo, y, z), vec3_ti(cx + xo, y, z), block, forward, backward);
+				continue;
+			}
+			if (remInner < 0.0)
+				remInner = 0.0;
+
+			const int xi = (int)std::floor((double)ix * std::sqrt(remInner));
+			if (xi >= xo)
+				continue;
+
+			const int leftEnd = cx - xi - 1;
+			const int rightStart = cx + xi + 1;
+			if (leftEnd >= cx - xo)
+				addFill(vec3_ti(cx - xo, y, z), vec3_ti(leftEnd, y, z), block, forward, backward);
+			if (rightStart <= cx + xo)
+				addFill(vec3_ti(rightStart, y, z), vec3_ti(cx + xo, y, z), block, forward, backward);
+		}
+	}
+}
+
+void AutoBuilder::beginShape(const vec3_ti& origin) {
+	abStep("beginShape origin=%d,%d,%d shape=%d cubeType=%d sphereType=%d", origin.x, origin.y,
+	       origin.z, shapeType, cubeType, sphereType);
+
+	std::string block = blockWithData();
+	if (block.empty()) {
+		chat("%s[AutoBuilder]%s No block selected.", RED, GRAY);
+		return;
+	}
+
+	// See beginLine(): apply the patch before addFill() decides between one big
+	// command and the 32768-block split.
+	ModManager::setAutoBuilderFill(true);
+
+	std::vector<std::string> forward;
+	std::vector<std::string> backward;
+	if (shapeType == 1)
+		addSphereShape(origin, block, &forward, &backward);
+	else
+		addCubeShape(origin, block, &forward, &backward);
+
+	vec3_ti lo = origin;
+	vec3_ti hi = origin;
+	shapeBounds(origin, lo, hi);
+
+	if (forward.empty()) {
+		chat("%s[AutoBuilder]%s Shape produced no commands.", YELLOW, GRAY);
+		return;
+	}
+
+	const int commandLimit = abCommandLimit();
+	if ((int)forward.size() > commandLimit) {
+		chat("%s[AutoBuilder]%s Shape needs %d commands (limit %d).", RED, GRAY,
+		     (int)forward.size(), commandLimit);
+		return;
+	}
+
+	vec3_ti probePos = hi.add(0, 1, 0);
+	if (probePos.y > 255)
+		probePos = hi.add(1, 0, 0);
+
+	abStep("beginShape commands forward=%d backward=%d lo=%d,%d,%d hi=%d,%d,%d",
+	       (int)forward.size(), (int)backward.size(), lo.x, lo.y, lo.z, hi.x, hi.y, hi.z);
+	beginJob(std::move(forward), std::move(backward), lo, hi, probePos, "structure_void",
+	         block != "air", true, false, false, shapeType == 1);
 }
 
 // Parses one optional per-axis placement override. "120" is absolute, "~"
@@ -2906,7 +3265,7 @@ __declspec(noinline) void AutoBuilder::importSchematicSafe() {
 	}
 }
 
-void AutoBuilder::beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable, bool recordUndo, bool replay, bool replayRedo) {
+void AutoBuilder::beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable, bool recordUndo, bool replay, bool replayRedo, bool sphereShape) {
 	abStep("beginJob forward=%d backward=%d min=%d,%d,%d max=%d,%d,%d probe=%d,%d,%d tile='%s'",
 	       (int)forward.size(), (int)backward.size(), minPos.x, minPos.y, minPos.z, maxPos.x,
 	       maxPos.y, maxPos.z, probePos.x, probePos.y, probePos.z, probeTile.c_str());
@@ -2934,7 +3293,8 @@ void AutoBuilder::beginJob(std::vector<std::string> forward, std::vector<std::st
 	job.maxPos = maxPos;
 	job.probePos = probePos;
 	job.probeTile = probeTile;
-	job.nearBuild = isBuildNearPlayer(minPos, maxPos);
+	job.sphereShape = sphereShape;
+	job.nearBuild = isBuildNearPlayer(minPos, maxPos, sphereShape);
 	abLog("beginJob near=%d radius=%.0f min=%d,%d,%d max=%d,%d,%d replay=%d", job.nearBuild ? 1 : 0,
 	      NEAR_BUILD_RADIUS, minPos.x, minPos.y, minPos.z, maxPos.x, maxPos.y, maxPos.z,
 	      replay ? 1 : 0);
@@ -3161,6 +3521,7 @@ void AutoBuilder::updateJob() {
 				op.backward = job.backward;
 				op.minPos = job.minPos;
 				op.maxPos = job.maxPos;
+				op.sphereShape = job.sphereShape;
 				undoStack.push_back(std::move(op));
 				redoStack.clear();
 			}
@@ -3254,7 +3615,7 @@ void AutoBuilder::doUndo() {
 	if (probePos.y > 255)
 		probePos = replay.maxPos.add(1, 0, 0);
 	beginJob(replay.backward, replay.forward, replay.minPos, replay.maxPos, probePos,
-	         "structure_void", false, false, true, false);
+	         "structure_void", false, false, true, false, replay.sphereShape);
 }
 
 void AutoBuilder::doRedo() {
@@ -3288,7 +3649,7 @@ void AutoBuilder::doRedo() {
 	if (probePos.y > 255)
 		probePos = replay.maxPos.add(1, 0, 0);
 	beginJob(replay.forward, replay.backward, replay.minPos, replay.maxPos, probePos,
-	         "structure_void", false, false, true, true);
+	         "structure_void", false, false, true, true, replay.sphereShape);
 }
 
 void AutoBuilder::onEnable() {
@@ -3355,11 +3716,14 @@ void AutoBuilder::onEnable() {
 		if (!g_abSenderReady)
 			chat("%s[AutoBuilder]%s Locating command sender... the first build may start with a short delay.", YELLOW, GRAY);
 
+		// Logging is compiled out in release builds, so the log path is not shown.
+#if AB_LOG_ENABLED
 		static bool toldLogPath = false;
 		if (!toldLogPath && g_abLogPath[0] != 0) {
 			toldLogPath = true;
 			chat("%s[AutoBuilder]%s Log file: %s", GRAY, WHITE, g_abLogPath);
 		}
+#endif
 	}
 
 	// A job may have been queued before this module was disabled and the game
@@ -3595,6 +3959,13 @@ void AutoBuilder::onLevelRender() {
 		vec3_ti lo(std::min(anchor.x, current.x), std::min(anchor.y, current.y), std::min(anchor.z, current.z));
 		vec3_ti hi(std::max(anchor.x, current.x), std::max(anchor.y, current.y), std::max(anchor.z, current.z));
 		drawBox(lo, hi, 1.0f, 0.6f, 0.2f);
+	} else if (isShapesMode()) {
+		// The shape grows in +X/+Y/+Z from the clicked placement position, so
+		// the bounding box is also the exact cube preview (and the sphere's
+		// bounding cube).
+		vec3_ti lo, hi;
+		shapeBounds(placementPosition(), lo, hi);
+		drawBox(lo, hi, 0.8f, 0.4f, 1.0f);
 	} else if (!isStickyMode() && !isSchematicMode()) {
 		vec3_ti start = placementPosition();
 		vec3_ti axis = currentDirection();

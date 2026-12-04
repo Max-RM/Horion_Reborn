@@ -55,6 +55,115 @@ static SettingEntry* activeTextSetting = nullptr;
 static std::string textEditBuffer;
 static vec4_t activeTextFieldRect = vec4_t(0, 0, 0, 0);
 
+// Cursor and selection for the active text field. Cursor is a byte offset into
+// textEditBuffer; anchor is where a Shift-selection started. Equal means no
+// selection. The input is ASCII-only, so byte offsets map 1:1 to characters.
+static size_t textEditCursor = 0;
+static size_t textEditAnchor = 0;
+
+static bool textEditHasSelection() {
+	return textEditCursor != textEditAnchor;
+}
+
+static size_t textEditSelectionStart() {
+	return textEditCursor < textEditAnchor ? textEditCursor : textEditAnchor;
+}
+
+static size_t textEditSelectionEnd() {
+	return textEditCursor < textEditAnchor ? textEditAnchor : textEditCursor;
+}
+
+static void textEditResetCursor() {
+	textEditCursor = textEditBuffer.size();
+	textEditAnchor = textEditCursor;
+}
+
+static void textEditEraseSelection() {
+	if (!textEditHasSelection())
+		return;
+	const size_t start = textEditSelectionStart();
+	const size_t end = textEditSelectionEnd();
+	textEditBuffer.erase(start, end - start);
+	textEditCursor = start;
+	textEditAnchor = start;
+}
+
+// Insert clipboard/typed text at the cursor, replacing the selection. Control
+// characters are dropped and the field stays within the same 256-byte limit.
+static void textEditInsert(const std::string& text) {
+	textEditEraseSelection();
+	if (textEditCursor > textEditBuffer.size())
+		textEditCursor = textEditBuffer.size();
+
+	const size_t room = textEditBuffer.size() < 256 ? 256 - textEditBuffer.size() : 0;
+	if (room == 0)
+		return;
+
+	std::string filtered;
+	for (char c : text) {
+		if (c >= 0x20 && c < 0x7F)
+			filtered.push_back(c);
+		if (filtered.size() >= room)
+			break;
+	}
+	textEditBuffer.insert(textEditCursor, filtered);
+	textEditCursor += filtered.size();
+	textEditAnchor = textEditCursor;
+}
+
+static size_t textEditPrevWord(size_t pos) {
+	if (pos == 0 || textEditBuffer.empty())
+		return 0;
+	if (pos > textEditBuffer.size())
+		pos = textEditBuffer.size();
+	pos--;
+	while (pos > 0 && textEditBuffer[pos] == ' ')
+		pos--;
+	while (pos > 0 && textEditBuffer[pos - 1] != ' ')
+		pos--;
+	return pos;
+}
+
+static size_t textEditNextWord(size_t pos) {
+	const size_t size = textEditBuffer.size();
+	if (pos >= size)
+		return size;
+	while (pos < size && textEditBuffer[pos] != ' ')
+		pos++;
+	while (pos < size && textEditBuffer[pos] == ' ')
+		pos++;
+	return pos;
+}
+
+static void textEditMoveCursor(size_t newPos, bool selecting) {
+	if (newPos > textEditBuffer.size())
+		newPos = textEditBuffer.size();
+	textEditCursor = newPos;
+	if (!selecting)
+		textEditAnchor = newPos;
+}
+
+// Find the character boundary closest to a click inside the field.
+static size_t textEditCursorFromX(float localX) {
+	if (textEditBuffer.empty())
+		return 0;
+
+	float bestDistance = -1.0f;
+	size_t bestIndex = textEditBuffer.size();
+	for (size_t i = 0; i <= textEditBuffer.size(); i++) {
+		std::string prefix = textEditBuffer.substr(0, i);
+		float width = DrawUtils::getTextWidth(&prefix, textSize);
+		float distance = width - localX;
+		if (distance < 0)
+			distance = -distance;
+		if (bestDistance < 0 || distance < bestDistance) {
+			bestDistance = distance;
+			bestIndex = i;
+		}
+	}
+	return bestIndex;
+}
+
 static char textKeyToChar(int key, bool shift) {
 	if (key >= 'A' && key <= 'Z')
 		return shift ? (char)key : (char)(key - 'A' + 'a');
@@ -88,6 +197,8 @@ static void commitActiveTextSetting() {
 		*activeTextSetting->value->text = textEditBuffer;
 	activeTextSetting = nullptr;
 	textEditBuffer.clear();
+	textEditCursor = 0;
+	textEditAnchor = 0;
 	activeTextFieldRect = vec4_t(0, 0, 0, 0);
 }
 
@@ -108,26 +219,128 @@ static void handleTextEditKey(int key) {
 			clickGuiMod->setEnabled(false);
 		return;
 	}
-	if (key == VK_BACK) {
-		if (!textEditBuffer.empty())
-			textEditBuffer.pop_back();
+
+	const bool shift = GameData::isKeyDown(VK_SHIFT);
+	const bool ctrl = GameData::isKeyDown(VK_CONTROL);
+
+	// Formatting and navigation shortcuts.
+	if (ctrl) {
+		if (key == 'A') {
+			textEditAnchor = 0;
+			textEditCursor = textEditBuffer.size();
+			return;
+		}
+		if (key == 'C') {
+			if (textEditHasSelection()) {
+				std::string selected = textEditBuffer.substr(textEditSelectionStart(),
+				                                             textEditSelectionEnd() - textEditSelectionStart());
+				Utils::setClipboardText(selected);
+			}
+			return;
+		}
+		if (key == 'X') {
+			if (textEditHasSelection()) {
+				std::string selected = textEditBuffer.substr(textEditSelectionStart(),
+				                                             textEditSelectionEnd() - textEditSelectionStart());
+				Utils::setClipboardText(selected);
+				textEditEraseSelection();
+			}
+			return;
+		}
+		if (key == 'V') {
+			textEditInsert(Utils::getClipboardText());
+			return;
+		}
+	}
+
+	if (key == VK_LEFT) {
+		if (!shift && textEditHasSelection())
+			textEditMoveCursor(textEditSelectionStart(), false);
+		else
+			textEditMoveCursor(ctrl ? textEditPrevWord(textEditCursor) : (textEditCursor > 0 ? textEditCursor - 1 : 0), shift);
 		return;
 	}
-	if (key == 'V' && GameData::isKeyDown(VK_CONTROL)) {
-		std::string clip = Utils::getClipboardText();
-		for (char c : clip) {
-			if (textEditBuffer.size() >= 256)
-				break;
-			if (c >= 0x20 && c < 0x7F)
-				textEditBuffer.push_back(c);
-		}
+	if (key == VK_RIGHT) {
+		if (!shift && textEditHasSelection())
+			textEditMoveCursor(textEditSelectionEnd(), false);
+		else
+			textEditMoveCursor(ctrl ? textEditNextWord(textEditCursor) : (textEditCursor < textEditBuffer.size() ? textEditCursor + 1 : textEditBuffer.size()), shift);
+		return;
+	}
+	if (key == VK_HOME) {
+		textEditMoveCursor(0, shift);
+		return;
+	}
+	if (key == VK_END) {
+		textEditMoveCursor(textEditBuffer.size(), shift);
 		return;
 	}
 
-	bool shift = GameData::isKeyDown(VK_SHIFT);
+	if (key == VK_BACK) {
+		if (textEditHasSelection()) {
+			textEditEraseSelection();
+			return;
+		}
+		if (textEditCursor == 0)
+			return;
+		const size_t start = ctrl ? textEditPrevWord(textEditCursor) : textEditCursor - 1;
+		textEditBuffer.erase(start, textEditCursor - start);
+		textEditCursor = start;
+		textEditAnchor = start;
+		return;
+	}
+	if (key == VK_DELETE) {
+		if (textEditHasSelection()) {
+			textEditEraseSelection();
+			return;
+		}
+		if (textEditCursor >= textEditBuffer.size())
+			return;
+		const size_t end = ctrl ? textEditNextWord(textEditCursor) : textEditCursor + 1;
+		textEditBuffer.erase(textEditCursor, end - textEditCursor);
+		textEditAnchor = textEditCursor;
+		return;
+	}
+
 	char c = textKeyToChar(key, shift);
-	if (c != 0 && textEditBuffer.size() < 256)
-		textEditBuffer.push_back(c);
+	if (c != 0) {
+		std::string typed(1, c);
+		textEditInsert(typed);
+	}
+}
+
+// Draws the value inside a text field. While editing, the selection is
+// highlighted and a caret is drawn at the cursor. Returns the visible width.
+static float renderTextFieldValue(vec4_t field, std::string& value, bool editing) {
+	vec2_t valuePos = vec2_t(field.x + textPadding, field.y + textPadding);
+	const float textTop = field.y + 1.0f;
+	const float textBottom = field.y + textHeight - 1.0f;
+
+	if (!editing) {
+		DrawUtils::drawText(valuePos, &value, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+		return DrawUtils::getTextWidth(&value, textSize);
+	}
+
+	const size_t selStart = textEditSelectionStart();
+	const size_t selEnd = textEditSelectionEnd();
+	if (selStart != selEnd) {
+		std::string prefix = value.substr(0, selStart);
+		std::string selected = value.substr(selStart, selEnd - selStart);
+		const float x1 = valuePos.x + DrawUtils::getTextWidth(&prefix, textSize);
+		const float x2 = x1 + DrawUtils::getTextWidth(&selected, textSize);
+		DrawUtils::fillRectangle(vec4_t(x1, textTop, x2, textBottom), MC_Color(28, 107, 201), 0.65f);
+	}
+
+	DrawUtils::drawText(valuePos, &value, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+
+	if (((GetTickCount64() / 500) & 1) == 0) {
+		const size_t caret = textEditCursor <= value.size() ? textEditCursor : value.size();
+		std::string prefix = value.substr(0, caret);
+		const float caretX = valuePos.x + DrawUtils::getTextWidth(&prefix, textSize);
+		DrawUtils::fillRectangle(vec4_t(caretX, textTop, caretX + 1.0f, textBottom), MC_Color(1.0f, 1.0f, 1.0f), 1.0f);
+	}
+
+	return DrawUtils::getTextWidth(&value, textSize);
 }
 
 void ClickGui::getModuleListByCategory(Category category, std::vector<std::shared_ptr<IModule>>* modList) {
@@ -781,15 +994,12 @@ void ClickGui::renderCategory(Category category) {
 
 									if (value.empty() && !editing)
 										value = "(empty)";
-									if (editing && ((GetTickCount64() / 500) & 1) == 0)
-										value += "|";
 
 									windowSize->x = fmax(windowSize->x,
 									                     labelWidth + DrawUtils::getTextWidth(&value, textSize) + 25.f);
 									DrawUtils::drawRectangle(field, MC_Color(1.0f, 1.0f, 1.0f), editing ? 1.0f : 0.8f, 0.5f);
 
-									vec2_t valuePos = vec2_t(field.x + textPadding, field.y + textPadding);
-									DrawUtils::drawText(valuePos, &value, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+									renderTextFieldValue(field, value, editing);
 
 									if (field.contains(&hitPos) && shouldToggleLeftClick && !ourWindow->isInAnimation) {
 										shouldToggleLeftClick = false;
@@ -797,6 +1007,7 @@ void ClickGui::renderCategory(Category category) {
 											commitActiveTextSetting();
 											activeTextSetting = setting;
 											textEditBuffer = (setting->value != nullptr && setting->value->text != nullptr) ? *setting->value->text : "";
+											textEditResetCursor();
 										}
 									}
 
@@ -839,14 +1050,11 @@ void ClickGui::renderCategory(Category category) {
 
 									if (value.empty() && !editing)
 										value = "(empty)";
-									if (editing && ((GetTickCount64() / 500) & 1) == 0)
-										value += "|";
 
 									windowSize->x = fmax(windowSize->x, DrawUtils::getTextWidth(&value, textSize) + 10);
 									DrawUtils::drawRectangle(field, MC_Color(1.0f, 1.0f, 1.0f), editing ? 1.0f : 0.8f, 0.5f);
 
-									vec2_t valuePos = vec2_t(field.x + textPadding, field.y + textPadding);
-									DrawUtils::drawText(valuePos, &value, MC_Color(1.0f, 1.0f, 1.0f), textSize);
+									renderTextFieldValue(field, value, editing);
 
 									if (field.contains(&hitPos) && shouldToggleLeftClick && !ourWindow->isInAnimation) {
 										shouldToggleLeftClick = false;
@@ -854,6 +1062,7 @@ void ClickGui::renderCategory(Category category) {
 											commitActiveTextSetting();
 											activeTextSetting = setting;
 											textEditBuffer = (setting->value != nullptr && setting->value->text != nullptr) ? *setting->value->text : "";
+											textEditResetCursor();
 										}
 									}
 
@@ -1071,13 +1280,19 @@ void ClickGui::onMouseClickUpdate(int key, bool isDown) {
 		isLeftClickDown = isDown;
 		shouldToggleLeftClick = isDown;
 		if (isDown && activeTextSetting != nullptr) {
-			// Clicking anywhere outside the active field commits it.
+			// Clicking outside the active field commits it; clicking inside
+			// moves the caret to the clicked character.
 			vec2_t mousePos = *g_Data.getClientInstance()->getMousePos();
 			vec2_t windowSize = g_Data.getClientInstance()->getGuiData()->windowSize;
 			vec2_t windowSizeReal = g_Data.getClientInstance()->getGuiData()->windowSizeReal;
 			mousePos = mousePos.div(windowSizeReal).mul(windowSize);
-			if (!activeTextFieldRect.contains(&mousePos))
+			if (!activeTextFieldRect.contains(&mousePos)) {
 				commitActiveTextSetting();
+			} else {
+				const float localX = mousePos.x - (activeTextFieldRect.x + textPadding);
+				textEditCursor = textEditCursorFromX(localX);
+				textEditAnchor = textEditCursor;
+			}
 		}
 		break;
 	case 1:  // Right Click
@@ -1129,11 +1344,15 @@ void ClickGui::onKeyUpdate(int key, bool isDown) {
 
 			// Swallow the key so the game does not also act on it (hotbar slot
 			// switching, movement, jumping, module binds). Only keys that the
-			// game actually uses are touched, so Escape/Enter/Backspace keep
-			// working for the GUI itself.
+			// game actually uses are touched, so Escape/Enter keep working for
+			// the GUI itself.
 			const bool gameplayKey = (key >= '0' && key <= '9') ||
 			                         (key >= 'A' && key <= 'Z') ||
-			                         key == VK_SPACE;
+			                         key == VK_SPACE ||
+			                         key == VK_LEFT || key == VK_RIGHT ||
+			                         key == VK_UP || key == VK_DOWN ||
+			                         key == VK_HOME || key == VK_END ||
+			                         key == VK_DELETE || key == VK_BACK;
 			if (gameplayKey)
 				GameData::setKeyDown(key, false);
 		}

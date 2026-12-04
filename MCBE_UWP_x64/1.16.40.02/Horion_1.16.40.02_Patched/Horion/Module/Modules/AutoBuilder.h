@@ -90,6 +90,27 @@ private:
 	float renderAlpha = 0.35f;
 	int commandsPerTick = 20;
 
+	// Shapes mode (fourth build mode). All shapes grow in +X/+Y/+Z from the
+	// clicked placement position, like the MCPE Master quick-build module.
+	int shapeType = 0;   // 0 = cube, 1 = sphere
+	int cubeType = 0;    // 0 = solid, 1 = hollow (walls), 2 = frame (edges)
+	// Sticky boxes use the same solid/hollow/frame choice as cube shapes.
+	int stickyType = 0;  // 0 = solid, 1 = hollow (walls), 2 = frame (edges)
+	// Cube dimensions are text fields, like the sphere radius, so an exact size
+	// can be typed instead of dragging a slider.
+	std::string cubeLengthText = "8";  // blocks along +X
+	std::string cubeWidthText = "8";   // blocks along +Z
+	std::string cubeHeightText = "8";  // blocks along +Y
+	int sphereType = 0;  // 0 = solid, 1 = hollow (shell)
+	std::string sphereRadiusText = "8";
+	// Flattening: 0 is a true sphere, 100 collapses the chosen axis into a flat
+	// disc (a filled circle, or a ring when hollow). In between it is an
+	// ellipsoid. Up to two axes may be flattened (never all three).
+	// Axis 0 = X, 1 = Y (vertical, default), 2 = Z.
+	int sphereSquash = 0;
+	int sphereSquashAxis = 1;
+	int sphereSquashAxis2 = 0;  // 0 = none, 1 = X, 2 = Y, 3 = Z
+
 	// --------------------------------------------------------------------- state
 	bool hasAnchor = false;
 	vec3_ti anchor{};
@@ -124,6 +145,9 @@ private:
 		std::vector<std::string> backward;
 		vec3_ti minPos{};
 		vec3_ti maxPos{};
+		// True when this op built a sphere; undo/redo must use the sphere
+		// distance test for the near-build check even if the current mode changed.
+		bool sphereShape = false;
 	};
 
 	struct BuildJob {
@@ -144,6 +168,8 @@ private:
 		// ticking area, far probe or settle delay is needed even when those
 		// options are enabled.
 		bool nearBuild = false;
+		// True when this job builds a sphere (used by the near-build test).
+		bool sphereShape = false;
 		std::vector<std::string> tickingAreaNames;
 		vec3_ti probePos{};
 		std::string probeTile;
@@ -206,6 +232,7 @@ private:
 	std::string posToString(const vec3_ti& pos) const;
 	inline bool isStickyMode() const { return buildMode == 1; }
 	inline bool isSchematicMode() const { return buildMode == 2; }
+	inline bool isShapesMode() const { return buildMode == 3; }
 	int effectiveRepeat() const;
 	int effectiveBlockLength() const;
 	int lineLength() const;
@@ -218,7 +245,7 @@ private:
 	bool blockIsAir(const vec3_ti& pos) const;
 	// True when the farthest corner of the block volume [minPos, maxPos] is no
 	// farther than NEAR_BUILD_RADIUS from the player.
-	bool isBuildNearPlayer(const vec3_ti& minPos, const vec3_ti& maxPos) const;
+	bool isBuildNearPlayer(const vec3_ti& minPos, const vec3_ti& maxPos, bool sphereShape) const;
 
 	void enqueue(const std::string& command);
 	bool sendCommand(const std::string& command);
@@ -233,7 +260,21 @@ private:
 	void resetAfterCrash();
 	void beginLine(const vec3_ti& start);
 	void beginCuboid(const vec3_ti& a, const vec3_ti& b);
-	void beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable, bool recordUndo = true, bool replay = false, bool replayRedo = false);
+	void beginShape(const vec3_ti& origin);
+	// Shared solid/hollow/frame box builder. type: 0 = solid, 1 = hollow,
+	// 2 = frame. Hollow falls back to solid when any side is smaller than 3,
+	// because there would be no interior to leave empty.
+	void addBoxShape(const vec3_ti& lo, const vec3_ti& hi, int type, const std::string& block, std::vector<std::string>* forward, std::vector<std::string>* backward);
+	void addCubeShape(const vec3_ti& origin, const std::string& block, std::vector<std::string>* forward, std::vector<std::string>* backward);
+	void addSphereShape(const vec3_ti& origin, const std::string& block, std::vector<std::string>* forward, std::vector<std::string>* backward);
+	bool shapeBounds(const vec3_ti& origin, vec3_ti& lo, vec3_ti& hi) const;
+	int shapeSphereRadius() const;
+	// Parses the cube dimension text fields, clamping each to 1..MAX_SHAPE_DIM.
+	void shapeCubeDims(int& length, int& width, int& height) const;
+	// Integer semi-axes of the (possibly flattened) sphere. The flattened axis is
+	// shortened by sphereSquash percent; the others stay at the radius.
+	void sphereSemiAxes(int& sx, int& sy, int& sz) const;
+	void beginJob(std::vector<std::string> forward, std::vector<std::string> backward, const vec3_ti& minPos, const vec3_ti& maxPos, const vec3_ti& probePos, const std::string& probeTile, bool undoable, bool recordUndo = true, bool replay = false, bool replayRedo = false, bool sphereShape = false);
 	void updateJob();
 	void cancelJob();
 	// Keeps the ModManager /fill and /tickingarea patches applied for as long as
