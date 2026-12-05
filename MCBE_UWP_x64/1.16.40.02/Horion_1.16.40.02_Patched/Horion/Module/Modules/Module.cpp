@@ -2,6 +2,7 @@
 
 #include "../../../Utils/Json.hpp"
 #include "../../../Utils/Logger.h"
+#include "../../../Utils/Utils.h"
 #include <cstdarg>
 
 using json = nlohmann::json;
@@ -11,6 +12,9 @@ IModule::IModule(int key, Category c, const char* tooltip) {
 	this->category = c;
 	this->tooltip = tooltip;
 	this->registerIntSetting(std::string("keybind"), &this->keybind, this->keybind, 0, 0xFF);
+	// Persisted with the module but hidden from the settings list: the ClickGui
+	// draws one dedicated Keybind row at the bottom of every module instead.
+	this->registerIntSetting(std::string("keybind mods"), &this->keybindMods, this->keybindMods, 0, KEYBIND_MOD_ALL);
 	this->registerBoolSetting(std::string("enabled"), &this->enabled, false);
 	this->ModulePos = vec2_t(0.f, 0.f);
 }
@@ -200,8 +204,43 @@ int IModule::getKeybind() {
 	return this->keybind;
 }
 
+int IModule::getKeybindMods() {
+	return this->keybindMods;
+}
+
 void IModule::setKeybind(int key) {
+	this->setKeybind(key, 0);
+}
+
+void IModule::setKeybind(int key, int modifiers) {
 	this->keybind = key;
+	this->keybindMods = modifiers & KEYBIND_MOD_ALL;
+}
+
+std::string IModule::getKeybindDisplayName() {
+	return Utils::getKeybindDisplayName(this->keybind, this->keybindMods);
+}
+
+bool IModule::keybindModifiersMatch() {
+	int modifiers = 0;
+	if (GameData::isKeyDown(VK_CONTROL))
+		modifiers |= KEYBIND_MOD_CTRL;
+	if (GameData::isKeyDown(VK_SHIFT))
+		modifiers |= KEYBIND_MOD_SHIFT;
+	if (GameData::isKeyDown(VK_MENU))
+		modifiers |= KEYBIND_MOD_ALT;
+
+	// A legacy .bind to Ctrl/Shift/Alt alone is still a valid keybind. The main
+	// key itself is held in that case, so include its modifier bit in the match.
+	int required = this->keybindMods;
+	if (this->keybind == VK_CONTROL)
+		required |= KEYBIND_MOD_CTRL;
+	else if (this->keybind == VK_SHIFT)
+		required |= KEYBIND_MOD_SHIFT;
+	else if (this->keybind == VK_MENU)
+		required |= KEYBIND_MOD_ALT;
+
+	return modifiers == required;
 }
 
 bool IModule::allowAutoStart() {
@@ -212,12 +251,15 @@ void IModule::onTick(C_GameMode*) {
 }
 
 void IModule::onKeyUpdate(int key, bool isDown) {
-	if (key == getKeybind()) {
-		if (isFlashMode())
-			setEnabled(isDown);
-		else if (isDown)
-			toggle();
-	}
+	if (key == 0 || key != getKeybind())
+		return;
+	if (!keybindModifiersMatch())
+		return;
+
+	if (isFlashMode())
+		setEnabled(isDown);
+	else if (isDown)
+		toggle();
 }
 
 void IModule::onEnable() {

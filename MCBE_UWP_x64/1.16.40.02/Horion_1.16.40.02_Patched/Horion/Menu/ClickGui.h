@@ -83,6 +83,8 @@ public:
 	static void onKeyUpdate(int key, bool isDown);
 	static void onMouseClickUpdate(int key, bool isDown);
 	static void onClose();
+	static bool isEditingText();
+	static bool isCapturingKeybind();
 	static void onWheelScroll(bool direction); // true = up, false = down
 	static void onLoadConfig(void* confVoid);
 	static void onSaveConfig(void* confVoid);

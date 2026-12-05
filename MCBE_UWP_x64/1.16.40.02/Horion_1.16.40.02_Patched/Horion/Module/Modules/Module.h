@@ -68,10 +68,20 @@ struct SettingEntry {
 	void makeSureTheValueIsAGoodBoiAndTheUserHasntScrewedWithIt();
 };
 
+// Bit mask stored next to the key code so a module can use Ctrl/Shift/Alt
+// combinations. Keep the values stable: they are written to the config.
+enum KeybindModifier : int {
+	KEYBIND_MOD_CTRL = 1,
+	KEYBIND_MOD_SHIFT = 2,
+	KEYBIND_MOD_ALT = 4,
+	KEYBIND_MOD_ALL = KEYBIND_MOD_CTRL | KEYBIND_MOD_SHIFT | KEYBIND_MOD_ALT
+};
+
 class IModule {
 private:
 	bool enabled = false;
 	int keybind = 0x0;
+	int keybindMods = 0;
 	bool extended = false;
 	vec2_t ModulePos;
 private:
@@ -113,7 +123,11 @@ public:
 	virtual const char* getModuleName() = 0;
 	virtual const char* getRawModuleName();
 	virtual int getKeybind();
+	virtual int getKeybindMods();
 	virtual void setKeybind(int key);
+	virtual void setKeybind(int key, int modifiers);
+	virtual std::string getKeybindDisplayName();
+	bool keybindModifiersMatch();
 	virtual bool allowAutoStart();
 
 	virtual void onTick(C_GameMode*);

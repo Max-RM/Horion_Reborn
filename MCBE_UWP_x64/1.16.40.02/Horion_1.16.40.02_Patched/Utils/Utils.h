@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <ctime>
 #include <random>
+#include <string>
 #include <vector>
 
 //#include "xorstr.h"
@@ -261,6 +262,51 @@ public:
 
 	static inline const char* getKeybindName(int keybind) {
 		return KeyNames[keybind];
+	};
+
+	// Friendly name used by the ClickGui keybind row and the HUD. Modifiers are
+	// stored as a bit mask next to the key code (see KeybindModifier).
+	static inline std::string getKeybindDisplayName(int keybind, int modifiers = 0) {
+		std::string result;
+		if (modifiers & 1)
+			result += "CTRL+";
+		if (modifiers & 2)
+			result += "SHIFT+";
+		if (modifiers & 4)
+			result += "ALT+";
+
+		if (keybind <= 0) {
+			result += "None";
+			return result;
+		}
+
+		const int keyCount = (int)(sizeof(KeyNames) / sizeof(KeyNames[0]));
+		std::string name;
+		if ((keybind >= 'A' && keybind <= 'Z') || (keybind >= '0' && keybind <= '9')) {
+			name.push_back((char)keybind);
+		} else if (keybind < keyCount) {
+			name = KeyNames[keybind] != nullptr ? KeyNames[keybind] : "Unknown";
+			if (name.rfind("VK_", 0) == 0)
+				name.erase(0, 3);
+
+			if (name == "SPACE") name = "Space";
+			else if (name == "LEFT") name = "Left";
+			else if (name == "RIGHT") name = "Right";
+			else if (name == "UP") name = "Up";
+			else if (name == "DOWN") name = "Down";
+			else if (name == "RETURN") name = "Enter";
+			else if (name == "BACK") name = "Backspace";
+			else if (name == "PRIOR") name = "PageUp";
+			else if (name == "NEXT") name = "PageDown";
+			else if (name == "CTRL") name = "Ctrl";
+			else if (name == "Unknown" || name.empty())
+				name = "Key " + std::to_string(keybind);
+		} else {
+			name = "Key " + std::to_string(keybind);
+		}
+
+		result += name;
+		return result;
 	};
 	// Convert rgb floats ([0-1],[0-1],[0-1]) to hsv floats ([0-1],[0-1],[0-1]), from Foley & van Dam p592
 	// Optimized http://lolengine.net/blog/2013/01/13/fast-rgb-to-hsv

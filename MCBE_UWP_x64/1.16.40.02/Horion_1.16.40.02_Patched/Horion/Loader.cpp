@@ -44,7 +44,10 @@ DWORD WINAPI keyThread(LPVOID lpParam) {
 			bool newKeyPressed = (*newKey) && GameData::canUseMoveKeys();  // Disable Keybinds when in chat or inventory
 			bool* oldKey = keyMap + (4 * i);
 			if (newKeyPressed != *oldKey) {
-				moduleMgr->onKeyUpdate((int)i, newKeyPressed);
+				// Typing in the ClickGui, or waiting for a new module keybind,
+				// must not toggle modules whose binds use the same key.
+				if (!ClickGui::isEditingText() && !ClickGui::isCapturingKeybind())
+					moduleMgr->onKeyUpdate((int)i, newKeyPressed);
 			}
 			if (*newKey != *oldKey) {  // Skip Chat or inventory checks
 				TabGui::onKeyUpdate((int)i, *newKey);

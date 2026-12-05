@@ -55,6 +55,11 @@ static SettingEntry* activeTextSetting = nullptr;
 static std::string textEditBuffer;
 static vec4_t activeTextFieldRect = vec4_t(0, 0, 0, 0);
 
+// The module whose Keybind row is currently waiting for a key. Only one row can
+// listen at a time; clicking the same row again clears the binding.
+static std::shared_ptr<IModule> keybindCaptureModule;
+static vec4_t activeKeybindRect = vec4_t(0, 0, 0, 0);
+
 // Cursor and selection for the active text field. Cursor is a byte offset into
 // textEditBuffer; anchor is where a Shift-selection started. Equal means no
 // selection. The input is ASCII-only, so byte offsets map 1:1 to characters.
@@ -200,6 +205,49 @@ static void commitActiveTextSetting() {
 	textEditCursor = 0;
 	textEditAnchor = 0;
 	activeTextFieldRect = vec4_t(0, 0, 0, 0);
+}
+
+static bool isKeybindModifierKey(int key) {
+	return key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU;
+}
+
+static int currentKeybindModifiers() {
+	int modifiers = 0;
+	if (GameData::isKeyDown(VK_CONTROL))
+		modifiers |= KEYBIND_MOD_CTRL;
+	if (GameData::isKeyDown(VK_SHIFT))
+		modifiers |= KEYBIND_MOD_SHIFT;
+	if (GameData::isKeyDown(VK_MENU))
+		modifiers |= KEYBIND_MOD_ALT;
+	return modifiers;
+}
+
+static void cancelKeybindCapture() {
+	keybindCaptureModule.reset();
+	activeKeybindRect = vec4_t(0, 0, 0, 0);
+}
+
+static void handleKeybindCaptureKey(int key) {
+	if (keybindCaptureModule == nullptr)
+		return;
+
+	if (key == VK_ESCAPE) {
+		cancelKeybindCapture();
+		return;
+	}
+
+	if (key == VK_BACK || key == VK_DELETE) {
+		keybindCaptureModule->setKeybind(0, 0);
+		cancelKeybindCapture();
+		return;
+	}
+
+	// Wait for a real key: Ctrl/Shift/Alt alone cannot be the main key.
+	if (isKeybindModifierKey(key))
+		return;
+
+	keybindCaptureModule->setKeybind(key, currentKeybindModifiers());
+	cancelKeybindCapture();
 }
 
 static void handleTextEditKey(int key) {
@@ -567,7 +615,7 @@ void ClickGui::renderCategory(Category category) {
 			// Settings
 			{
 				std::vector<SettingEntry*>* settings = mod->getSettings();
-				if (settings->size() > 2 && allowRender) {
+				if (!settings->empty() && allowRender) {
 					std::shared_ptr<ClickModule> clickMod = getClickModule(ourWindow, mod->getRawModuleName());
 					if (rectPos.contains(&hitPos) && shouldToggleRightClick && !ourWindow->isInAnimation) {
 						shouldToggleRightClick = false;
@@ -584,7 +632,9 @@ void ClickGui::renderCategory(Category category) {
 					if (clickMod->isExtended) {
 						float startYOffset = currentYOffset;
 						for (auto setting : *settings) {
-								if (strcmp(setting->name, "enabled") == 0 || strcmp(setting->name, "keybind") == 0)
+								if (strcmp(setting->name, "enabled") == 0 ||
+								    strcmp(setting->name, "keybind") == 0 ||
+								    strcmp(setting->name, "keybind mods") == 0)
 								continue;
 							// Mode-dependent settings stay registered (config keeps
 							// working) but are not drawn unless their mode is active.
@@ -1084,6 +1134,58 @@ void ClickGui::renderCategory(Category category) {
 							} break;
 							}
 						}
+
+						// Always the last row of an expanded module. The value is
+						// read from getKeybind()/getKeybindMods(), so bindings made
+						// with .bind (or an old config) appear here immediately.
+						{
+							const float rowH = textHeight + (textPadding * 2);
+							vec4_t keybindRect = vec4_t(currentXOffset, currentYOffset, xEnd, currentYOffset + rowH);
+							DrawUtils::fillRectangle(keybindRect, moduleColor, backgroundAlpha);
+
+							std::string keybindLabel = "Keybind";
+							vec2_t keybindLabelPos = vec2_t(
+							    currentXOffset + textPadding + 5, currentYOffset + textPadding);
+							DrawUtils::drawText(keybindLabelPos, &keybindLabel, MC_Color(1.f, 1.f, 1.f), textSize);
+							const float labelWidth = DrawUtils::getTextWidth(&keybindLabel, textSize);
+
+							const bool capturing = keybindCaptureModule == mod;
+							std::string keybindValue = capturing ? "Press key..." : mod->getKeybindDisplayName();
+							windowSize->x = fmax(windowSize->x,
+							                     labelWidth + DrawUtils::getTextWidth(&keybindValue, textSize) + 30.f);
+
+							vec4_t field = vec4_t(
+							    keybindLabelPos.x + labelWidth + 8.f,
+							    keybindLabelPos.y - 1.f,
+							    xEnd - textPadding,
+							    keybindLabelPos.y + textHeight - 1.f);
+							DrawUtils::drawRectangle(field,
+							                         capturing ? selectedModuleColor : MC_Color(140, 165, 200),
+							                         1.f, capturing ? 1.f : 0.6f);
+							DrawUtils::drawText(
+							    vec2_t(field.x + textPadding, field.y + textPadding),
+							    &keybindValue,
+							    capturing ? MC_Color(210, 228, 255)
+							              : (mod->getKeybind() == 0 ? MC_Color(150, 160, 175)
+							                                        : MC_Color(1.f, 1.f, 1.f)),
+							    textSize);
+
+							if (keybindRect.contains(&hitPos) && shouldToggleLeftClick && !ourWindow->isInAnimation) {
+								shouldToggleLeftClick = false;
+								if (capturing) {
+									mod->setKeybind(0, 0);
+									cancelKeybindCapture();
+								} else {
+									commitActiveTextSetting();
+									keybindCaptureModule = mod;
+								}
+							}
+
+							if (keybindCaptureModule == mod)
+								activeKeybindRect = keybindRect;
+
+							currentYOffset += rowH;
+						}
 						float endYOffset = currentYOffset;
 						if (endYOffset - startYOffset > textHeight + 1) {
 							startYOffset += textPadding;
@@ -1267,6 +1369,14 @@ void ClickGui::render() {
 
 void ClickGui::init() { initialised = true; }
 
+bool ClickGui::isEditingText() {
+	return activeTextSetting != nullptr;
+}
+
+bool ClickGui::isCapturingKeybind() {
+	return keybindCaptureModule != nullptr;
+}
+
 void ClickGui::onMouseClickUpdate(int key, bool isDown) {
 	// While the schematic browser is open it owns the mouse: clicks must not
 	// reach the menu underneath the modal.
@@ -1279,19 +1389,26 @@ void ClickGui::onMouseClickUpdate(int key, bool isDown) {
 	case 0:  // Left Click
 		isLeftClickDown = isDown;
 		shouldToggleLeftClick = isDown;
-		if (isDown && activeTextSetting != nullptr) {
-			// Clicking outside the active field commits it; clicking inside
-			// moves the caret to the clicked character.
+		if (isDown && (activeTextSetting != nullptr || keybindCaptureModule != nullptr)) {
+			// Clicking outside an active field commits/cancels it; clicking
+			// inside keeps it active. The Keybind row itself is handled by the
+			// render pass, which has the same fresh mouse position as the menu.
 			vec2_t mousePos = *g_Data.getClientInstance()->getMousePos();
 			vec2_t windowSize = g_Data.getClientInstance()->getGuiData()->windowSize;
 			vec2_t windowSizeReal = g_Data.getClientInstance()->getGuiData()->windowSizeReal;
 			mousePos = mousePos.div(windowSizeReal).mul(windowSize);
-			if (!activeTextFieldRect.contains(&mousePos)) {
-				commitActiveTextSetting();
-			} else {
-				const float localX = mousePos.x - (activeTextFieldRect.x + textPadding);
-				textEditCursor = textEditCursorFromX(localX);
-				textEditAnchor = textEditCursor;
+
+			if (keybindCaptureModule != nullptr && !activeKeybindRect.contains(&mousePos))
+				cancelKeybindCapture();
+
+			if (activeTextSetting != nullptr) {
+				if (!activeTextFieldRect.contains(&mousePos)) {
+					commitActiveTextSetting();
+				} else {
+					const float localX = mousePos.x - (activeTextFieldRect.x + textPadding);
+					textEditCursor = textEditCursorFromX(localX);
+					textEditAnchor = textEditCursor;
+				}
 			}
 		}
 		break;
@@ -1305,6 +1422,7 @@ void ClickGui::onMouseClickUpdate(int key, bool isDown) {
 void ClickGui::onClose() {
 	if (activeTextSetting != nullptr)
 		commitActiveTextSetting();
+	cancelKeybindCapture();
 }
 
 void ClickGui::onWheelScroll(bool direction) {
@@ -1324,6 +1442,7 @@ void ClickGui::onKeyUpdate(int key, bool isDown) {
 		// Keep whatever was typed, but drop the focus when the GUI closes.
 		if (activeTextSetting != nullptr)
 			commitActiveTextSetting();
+		cancelKeybindCapture();
 		timesRendered = 0;
 		return;
 	}
@@ -1331,8 +1450,28 @@ void ClickGui::onKeyUpdate(int key, bool isDown) {
 	// The schematic browser is modal: Escape closes the browser (not the whole
 	// GUI), and every other key is swallowed.
 	if (abSchematicBrowserOpen()) {
+		cancelKeybindCapture();
 		if (isDown && key == VK_ESCAPE)
 			abCloseSchematicBrowser();
+		return;
+	}
+
+	// A Keybind row consumes every key until a real key is pressed, Escape
+	// cancels, or Backspace/Delete clears the binding.
+	if (keybindCaptureModule != nullptr) {
+		if (isDown) {
+			handleKeybindCaptureKey(key);
+
+			const bool gameplayKey = (key >= '0' && key <= '9') ||
+			                         (key >= 'A' && key <= 'Z') ||
+			                         key == VK_SPACE ||
+			                         key == VK_LEFT || key == VK_RIGHT ||
+			                         key == VK_UP || key == VK_DOWN ||
+			                         key == VK_HOME || key == VK_END ||
+			                         key == VK_DELETE || key == VK_BACK;
+			if (gameplayKey)
+				GameData::setKeyDown(key, false);
+		}
 		return;
 	}
 

@@ -755,11 +755,10 @@ __int64 Hooks::RenderText(__int64 a1, C_MinecraftUIRenderContext* renderCtx) {
 
 							if (keybind == 0x0)
 								moduleName = moduleNameChr;
-							else {
-								char text[50];
-								sprintf_s(text, 50, "%s%s", moduleNameChr, hudModule->keybinds ? std::string(" [" + std::string(Utils::getKeybindName(keybind)) + "]").c_str() : "");
-								moduleName = text;
-							}
+							else if (hudModule->keybinds)
+								moduleName = std::string(moduleNameChr) + " [" + mod->getKeybindDisplayName() + "]";
+							else
+								moduleName = moduleNameChr;
 
 							if (!this->enabled && *this->pos == vec2_t(0.f, 0.f))
 								this->shouldRender = false;
