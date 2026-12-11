@@ -1,9 +1,9 @@
-#include "../Source/Win32/PlayerTools.h"
+#include "../Horion/Win32/PlayerTools.h"
 
 #include <cstdlib>
 #include <iostream>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 
@@ -22,6 +22,16 @@ PlayerItem stack(ItemGroup group, int count = 1, int limit = 64) {
 int main() {
 	PlayerSettings settings;
 	check(settings.mask() == 0, "New Player modules are opt-in");
+	auto named = stack(ItemGroup::Other);
+	classifyPlayerItem(named, "minecraft:golden_apple", false);
+	check(named.group == ItemGroup::Food && isFoodItem("bread") && isFoodItem("item.apple.name") && !isFoodItem("minecraft:bow"),
+	      "Shared food classification recognizes the native names and excludes other held actions");
+	named = stack(ItemGroup::Other);
+	classifyPlayerItem(named, "minecraft:diamond_sword", false);
+	check(named.group == ItemGroup::Tool && named.weaponRank == 5, "Recognize the native namespaced sword for sorting");
+	named = stack(ItemGroup::Other);
+	classifyPlayerItem(named, "minecraft:", false);
+	check(!named.known && keepItem(settings, named), "Protect items whose native ID is missing");
 	Backpack bag;
 	WornArmor worn;
 	bag[11] = bag[12] = stack(ItemGroup::Armor, 1, 1);
@@ -59,7 +69,7 @@ int main() {
 	check(!chooseSword(bag), "Sorting keeps the named or enchanted first slot intact");
 
 	check(allowEntityMarker(settings, false, false), "Entity overlays remain unchanged when the filter is off");
-	settings[PlayerModule::EntityFilter] = true;
+	settings[PlayerModule::AntiBot] = true;
 	check(allowEntityMarker(settings, true, false) && !allowEntityMarker(settings, false, true), "Players-only applies only when requested");
 	settings.playersOnly = false; settings.requireName = true;
 	check(!allowEntityMarker(settings, true, false) && allowEntityMarker(settings, false, true), "Choose named entities independently of their type");

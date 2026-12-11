@@ -11,6 +11,8 @@ if "%CONFIG%"=="" set "CONFIG=Release"
 
 set "PROJECT=%ROOT%\BuildHelper.vcxproj"
 if not exist "%PROJECT%" set "PROJECT=%ROOT%\Horion.vcxproj"
+if not exist "%PROJECT%" set "PROJECT=%ROOT%\HorionMcChinaDev.vcxproj"
+if not exist "%PROJECT%" set "PROJECT=%ROOT%\BuildHelperMcChinaDev.vcxproj"
 if not exist "%PROJECT%" for %%F in ("%ROOT%\*.vcxproj") do set "PROJECT=%%~fF"
 if not exist "%PROJECT%" (
     echo [ERROR] No .vcxproj found in "%ROOT%"
@@ -18,8 +20,8 @@ if not exist "%PROJECT%" (
 )
 
 set "PLATFORM=x64"
-echo "%ROOT%" | findstr /i /c:"\MCBE_UWP_x86\" >nul && set "PLATFORM=Win32"
-echo "%ROOT%" | findstr /i /c:"\MCBE_Win32\" >nul && set "PLATFORM=Win32"
+echo "%ROOT%" | findstr /i /c:"MCBE_UWP_x86" >nul && set "PLATFORM=Win32"
+echo "%ROOT%" | findstr /i /c:"MCBE_Win32" >nul && set "PLATFORM=Win32"
 
 set "MSBUILD="
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"

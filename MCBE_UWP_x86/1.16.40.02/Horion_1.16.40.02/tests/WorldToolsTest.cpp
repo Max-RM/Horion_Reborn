@@ -1,11 +1,11 @@
-#include "../Source/Win32/WorldTools.h"
+#include "../Horion/Win32/WorldTools.h"
 
 #include <cstdlib>
 #include <iostream>
 #include <limits>
 #include <set>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 void check(bool condition, const char* description) {

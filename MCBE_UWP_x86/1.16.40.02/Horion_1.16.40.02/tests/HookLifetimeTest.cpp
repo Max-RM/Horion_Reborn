@@ -1,4 +1,4 @@
-#include "../Source/Win32/HookLifetime.h"
+#include "../Horion/Win32/HookLifetime.h"
 
 #include <iostream>
 
@@ -28,7 +28,7 @@ DWORD WINAPI callFromGameThread(void*) { return entry(5); }
 }  // namespace
 
 int main() {
-	namespace Lifetime = BuildHelper::Win32::HookLifetime;
+	namespace Lifetime = Horion::Win32::HookLifetime;
 	entered = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 	release = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 	void* trampoline = nullptr;

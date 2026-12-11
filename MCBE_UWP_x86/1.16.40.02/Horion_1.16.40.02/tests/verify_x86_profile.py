@@ -5,9 +5,11 @@ import mmap
 from pathlib import Path
 import re
 import struct
+from profile_signatures import signature_hits
 
 
 def verify(exe):
+    print(f"Host executable: {exe.name}")
     # Keep the executable file-backed rather than copying it and .text into RAM.
     with exe.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
         verify_mapped(data)
@@ -32,8 +34,16 @@ def verify_mapped(data):
     pe = u32(0x3C)
     if data[:2] != b"MZ" or data[pe:pe + 4] != b"PE\0\0" or u16(pe + 4) != 0x14C or u16(pe + 24) != 0x10B:
         raise ValueError("expected a PE32 x86 executable")
-    if u32(pe + 8) != constant("timestamp") or u32(pe + 24 + 56) != constant("imageSize"):
-        raise ValueError("image identity does not match the profile")
+    timestamp, image_size = u32(pe + 8), u32(pe + 24 + 56)
+    print(f"Host PE32/x86: timestamp={timestamp:#010x}; SizeOfImage={image_size:#010x}")
+
+    problems = []
+    expected_timestamp = constant("timestamp")
+    if timestamp != expected_timestamp:
+        problems.append(f"PE timestamp mismatch: expected {expected_timestamp:#010x} for Minecraft 1.16.40.02 x86")
+    data_end = constant("nativeEmptyStack") + constant("itemStackSize")
+    if image_size < data_end:
+        problems.append(f"host PE does not cover the profile's data RVAs through {data_end - 1:#010x}")
 
     sections = pe + 24 + u16(pe + 20)
     ranges = []
@@ -43,12 +53,16 @@ def verify_mapped(data):
         ranges.append((section_rva, raw, raw_size))
         if data[offset:offset + 8] == b".text\0\0\0":
             rva = section_rva
-            if (size != constant("textSize") or rva != constant("textRva") or
+            text_size, text_rva = constant("textSize"), constant("textRva")
+            if (size != text_size or rva != text_rva or
                     size > raw_size or raw + size > len(data) or not u32(offset + 36) & 0x20000000):
-                raise ValueError("unexpected executable .text layout")
+                problems.append(f"PE .text mismatch: RVA={rva:#010x}, virtual size={size:#010x}; "
+                                f"expected executable .text at {text_rva:#010x}, size {text_size:#010x}")
             text_range = (raw, raw + size)
     if text_range is None:
-        raise ValueError("no .text section")
+        problems.append("host PE has no .text section")
+    if problems:
+        raise ValueError("\n".join(problems))
     text_start, text_end = text_range
 
     def at_rva(address, size):
@@ -98,20 +112,7 @@ def verify_mapped(data):
     targets = {}
     for name, expected_rva, literals in signatures:
         tokens = "".join(re.findall(r'"([^"]+)"', literals)).split()
-        pattern = re.compile(b"".join(b"." if byte == "??" else re.escape(bytes.fromhex(byte)) for byte in tokens), re.DOTALL)
-        # Find the longest literal run first, but verify the full pattern at
-        # each candidate, including overlapping matches and section bounds.
-        runs = re.finditer(r"[0-9A-F ]+", " ".join(tokens))
-        anchor = max(runs, key=lambda run: len(run[0].strip()))
-        literal = bytes.fromhex(anchor[0])
-        delta = (anchor.start() + int(anchor[0].startswith(" "))) // 3
-        matches = []
-        hit = data.find(literal, text_start + delta, text_end)
-        while hit != -1:
-            start = hit - delta
-            if pattern.match(data, start, text_end):
-                matches.append(rva + start - text_start)
-            hit = data.find(literal, hit + 1, text_end)
+        matches = [rva + position - text_start for position in signature_hits(data, tokens, text_start, text_end)]
         expected = int(expected_rva, 16)
         if matches != [expected]:
             raise ValueError(f"{name}: expected one hit at {expected_rva}; got {[hex(hit) for hit in matches]}")
@@ -122,6 +123,12 @@ def verify_mapped(data):
     if at_rva(targets["selectionScreenContextLoad"] + 7, len(instruction)) != instruction:
         raise ValueError("selection renderer does not unwrap the expected ScreenContext field")
     print("Selection renderer ScreenContext indirection verified")
+
+    scene_menu = targets["uiSceneShowingMenu"]
+    if (vtable_target("uiSceneVtable", "uiSceneShowingMenuSlot") != scene_menu or
+            at_rva(scene_menu, 3) != b"\x8B\x49" + bytes([constant("uiSceneViewOffset")])):
+        raise ValueError("unexpected UIScene menu predicate used by the Win32Craft cursor check")
+    print("ClickGUI: Win32Craft cursor menu predicate and UIScene view load verified")
 
     pick_frame = targets["playScreenPickFrame"]
     instruction = b"\x8B\x8F" + struct.pack("<I", constant("playScreenClientOffset"))
@@ -219,7 +226,7 @@ def verify_mapped(data):
             at_rva(targets["timerTickInput"] + 9, 4) != b"\xF3\x0F\x59\x0E" or
             targets["timerTickInput"] + 13 != targets["timerTickRemainder"]):
         raise ValueError("unexpected Timer owner, ESI register or scaled XMM1 tick input")
-    print("TimeScale: Minecraft timer fields and shared client/host elapsed-tick calculation verified")
+    print("Timer: Minecraft timer fields and shared client/host elapsed-tick calculation verified")
 
     server_load = b"\x8B\x40" + bytes([constant("serverMinecraftOffset")])
     handle_load = b"\x8B\x48" + bytes([constant("minecraftLevelHandleOffset")])
@@ -227,6 +234,22 @@ def verify_mapped(data):
     level_chain = server_load + handle_load + b"\x85\xC9\x74\x05" + level_load
     if at_rva(targets["serverLevelIndirection"] + 3, len(level_chain)) != level_chain:
         raise ValueError("unexpected ServerInstance -> Minecraft -> ServerLevel layout")
+
+    storage_use = targets["serverLevelStorageUse"]
+    snapshot = targets["dbStorageSnapshot"]
+    path_read = targets["dbStoragePathRead"]
+    path_offset = constant("dbStoragePathOffset")
+    db_name = b".?AVDBStorage@@\x00"
+    if (vtable_target("serverLevelVtable", "serverLevelStorageSlot") != storage_use or
+            at_rva(storage_use + 0x12, 6) != b"\x8B\x8E" + struct.pack("<I", constant("serverLevelStorageOffset")) or
+            at_rva(rtti_locator("dbStorageVtable")[3] - image_base + 8, len(db_name)) != db_name or
+            vtable_target("dbStorageVtable", "dbStorageSnapshotSlot") != snapshot or path_read != snapshot + 0xE0 or
+            at_rva(path_read, 3) != b"\x8D\x4E" + bytes([path_offset]) or
+            at_rva(path_read + 0x15, 7) != b"\x83\xBE" + struct.pack("<I", path_offset + 20) + b"\x10" or
+            at_rva(path_read + 0x32, 6) != b"\xFF\xB6" + struct.pack("<I", path_offset + 16)):
+        raise ValueError("Waypoints: unexpected ServerLevel storage or DBStorage path layout")
+    print("Waypoints: integrated ServerLevel storage and native save path string verified")
+
     item_slots = (
         ("serverPlayerVtable", "serverTickSlot", "serverPlayerTick"),
         ("serverPlayerVtable", "creativePlayerSlot", "isCreativePlayer"),
@@ -295,13 +318,21 @@ def verify_mapped(data):
             at_rva(targets["miningProgressAdd"], len(progress)) != progress):
         raise ValueError("unexpected block hardness or XMM1/EDI mining progress input")
     print("World: loaded-chunk path, placement target, material and native mining progress verified")
+    if (direct_call_target(targets["regionLoadedChunk"] + 0x6C) != targets["constructionAvailableChunk"] or
+            at_rva(targets["constructionDimensionSource"] + 5, 6) != b"\x8B\xB2" + struct.pack("<I", constant("constructionDimensionSourceOffset")) or
+            at_rva(targets["constructionDimensionIdRead"], 6) != b"\x8B\x87" + struct.pack("<I", constant("constructionDimensionIdOffset")) or
+            at_rva(0x01517AC8, 3) != b"\xC2\x08\x00" or
+            at_rva(targets["constructionChunkStateCheck"] + 7, 5) !=
+            bytes((0x8A, 0x40, constant("constructionChunkStateOffset"), 0x3C, constant("constructionReadyChunkState")))):
+        raise ValueError("AutoBuilder: unexpected dimension ChunkSource, ready state, or native reference return")
+    print("AutoBuilder: verified the dimension-owned ChunkSource and LevelChunk reference ABI")
 
     hotbar_store = targets["selectHotbarStore"]
     if (direct_call_target(targets["selectHotbarButton"] + 11) != targets["selectHotbar"] or
             at_rva(hotbar_store + 10, 6) != b"\x8B\x80" + struct.pack("<I", constant("playerInventoryOffset")) or
             at_rva(hotbar_store + 21, 3) != b"\x89\x48" + bytes([constant("selectedSlotOffset")])):
         raise ValueError("unexpected native hotbar callback or selected inventory field")
-    print("AutoBridge Spoof: button.slot1 invokes the native 1-based hotbar selector")
+    print("Scaffold Spoof: button.slot1 invokes the native 1-based hotbar selector")
 
     visual_slots = (
         ("actorVtable", "actorNameSlot", "actorVisualName"),
@@ -396,12 +427,98 @@ def verify_mapped(data):
         raise ValueError("Movement: collision flag must be AL with Actor in EDI and zero taking the direct-move path")
     print("Movement: local/host virtuals, x86 stack cleanup, native physics fields, x87 jump and AL/EDI collision branch verified")
 
+    screen_effect = targets["fullScreenEffectRender"]
+    overlay_draw = targets["insideBlockOverlayDraw"]
+    overlay_done = targets["insideBlockOverlayDone"]
+    if (direct_call_target(targets["fullScreenEffectCall"] + 0x17) != screen_effect or
+            at_rva(screen_effect, 3) != b"\x55\x8B\xEC" or
+            at_rva(screen_effect + 0x32, 3) != b"\x8B\x7D" + bytes((constant("insideBlockOverlayActorOffset"),)) or
+            at_rva(screen_effect + 0x48, 6) != b"\x8B\x87" + struct.pack("<I", constant("playerRegionOffset")) or
+            at_rva(overlay_draw - 4, 4) != b"\x84\xC0\x74" + struct.pack("<b", overlay_done - overlay_draw) or
+            direct_call_target(overlay_draw + 0x25) != 0x009590C0 or overlay_draw + 0x2A != overlay_done or
+            at_rva(0x00959135, 12) != bytes.fromhex("B8 A0 02 00 00 75 05 B8 98 02 00 00") or
+            at_rva(0x00959191, 3) != at_rva(overlay_done + 0x1A, 3) or at_rva(0x00959191, 3) != b"\xC2\x10\x00"):
+        raise ValueError("Spectator: unexpected fullscreen renderer argument, inside-block draw, or no-draw exit")
+    print("Spectator: verified the fullscreen renderer's actor argument and separate inside-block draw path")
+
+    fill = targets["modFillCheck"]
+    ticking = targets["modTickingCheck"]
+    nether = targets["modNetherHeight"]
+    if (vtable_target("modFillVtable", 1) != constant("modFillExecute") or
+            fill + 12 + struct.unpack("<i", at_rva(fill + 8, 4))[0] != targets["modFillContinue"] or
+            vtable_target("modPlayerOriginTable", 5) != 0x008C1A00 or at_rva(0x008C1A00, 4) != b"\x8B\x41\x20\xC3" or
+            vtable_target("modServerOriginTable", 5) != 0x00E13AC0 or at_rva(0x00E13AC0, 4) != b"\x8B\x41\x18\xC3" or
+            vtable_target("modVirtualOriginTable", 5) != 0x00F7E480 or at_rva(0x00F7E480, 8) != b"\x8B\x49\x24\x8B\x01\xFF\x60\x14" or
+            ticking + 0x1F != constant("modTickingContinue") or at_rva(ticking + 0x17, 1) != b"\x07" or
+            at_rva(targets["modPistonCheck"] + 5, 4) != b"\x5F\x5E\xB0\x01" or
+            at_rva(targets["modPistonPlanCheck"] + 6, 3) != b"\x5F\x5E\x5B" or
+            at_rva(targets["modRegionDimension"] + 6, 3) != b"\x89\x57" + bytes((constant("modBlockSourceDimension"),)) or
+            at_rva(nether + 5, 4) != b"\x56\xFF\x75\x08" or direct_call_target(nether + 9) != 0x01543DF0):
+        raise ValueError("ModManager: unexpected command owner, movement frame or native limit continuation")
+    print("ModManager: native /fill, /tickingarea, piston and Nether argument frames verified")
+
+    for table, typename in (("modPistonActorVtable", b"PistonBlockActor"),
+                            ("modPistonRendererVtable", b"PistonBlockActorRenderer"),
+                            ("modMovingActorVtable", b"MovingBlockActor"),
+                            ("modMovingRendererVtable", b"MovingBlockActorRenderer"),
+                            ("modLiquidVtable", b"LiquidBlockDynamic")):
+        name = b".?AV" + typename + b"@@\0"
+        locator = rtti_locator(table)
+        if locator[1] != 0 or at_rva(locator[3] - image_base + 8, len(name)) != name:
+            raise ValueError(f"ModManager: unexpected primary RTTI for {table}")
+
+    piston_render = constant("modPistonRenderer")
+    moving_render = constant("modMovingRenderer")
+    progress = targets["modPistonRenderProgress"]
+    moving_call = targets["modMovingRenderOffsetCall"]
+    clamp, = struct.unpack("<I", at_rva(progress + 4, 4))
+    if (vtable_target("modPistonRendererVtable", 2) != piston_render or
+            vtable_target("modMovingRendererVtable", 2) != moving_render or
+            at_rva(piston_render + 0x36, 3) != b"\x8B\x75\x0C" or
+            at_rva(moving_render + 0x36, 3) != b"\x8B\x7D\x0C" or
+            at_rva(0x00932683, 11) != bytes.fromhex("8B 55 BC F3 0F 10 A2 B4 00 00 00") or
+            at_rva(clamp - image_base, 4) != struct.pack("<f", 1.0) or
+            at_rva(progress + 8, 4) != b"\xF3\x0F\x59\xE1" or
+            targets["modMovingRenderOffsetArgs"] + 0x17 != moving_call or
+            direct_call_target(moving_call) != constant("modMovingOffset") or
+            at_rva(targets["modMovingOffsetReturn"] + 0x1F, 3) != b"\xC2\x08\x00"):
+        raise ValueError("ModManager: unexpected piston interpolation frame or moving-block render offset ABI")
+    print("ModManager: both piston and moving-block render paths verified")
+
+    spread_frame = targets["modLiquidSpreadFrame"]
+    spread_tail = targets["modLiquidSpreadCall"]
+    spread_depth = targets["modLiquidSpreadDepth"]
+    liquid_tick = constant("modLiquidTick")
+    if (vtable_target("modLiquidVtable", 1) != liquid_tick or direct_call_target(liquid_tick + 0xE) != 0x01465200 or
+            not all(direct_call_target(call) == spread_frame for call in (0x014658AE, 0x014658D9, 0x01465903, 0x0146592D)) or
+            direct_call_target(spread_frame + 0x19) != 0x01465A10 or
+            spread_frame + 0x26 + struct.unpack("<i", at_rva(spread_frame + 0x22, 4))[0] != spread_tail + 0x10 or
+            direct_call_target(spread_tail + 0xB) != spread_depth or
+            direct_call_target(spread_depth + 0x1A) != 0x0099E9D0 or
+            direct_call_target(spread_depth + 0x34) != 0x0150B290 or
+            direct_call_target(spread_depth + 0x95) != 0x01509870):
+        raise ValueError("ModManager: unexpected liquid tick, spread eligibility, depth selection or native update")
+    print("ModManager: native liquid depth, spread permission and scheduled update verified")
+
+    max_players = targets["modMaxPlayersCheck"]
+    sponge = targets["modSpongeFrame"]
+    if (vtable_target("modMaxPlayersTable", 1) != constant("modMaxPlayersExecute") or
+            direct_call_target(targets["modMaxPlayersCall"]) != constant("modMaxPlayersSetter") or
+            at_rva(max_players - 5, 5) != b"\x8B\x4D\x08\x33\xF6" or
+            max_players + 22 != constant("modMaxPlayersContinue") or
+            at_rva(sponge, 3) != b"\x8B\x7B\x08" or direct_call_target(0x014CAE1A) != 0x014CAE90 or
+            tuple(at_rva(targets[key] + n, 2) for key, n in
+                  (("modSpongeDepth1", 9), ("modSpongeDepth2", 5), ("modSpongeDepth3", 5), ("modSpongeCount", 5))) !=
+            (b"\x8D\x48", b"\x8D\x48", b"\x8D\x48", b"\x8B\x55")):
+        raise ValueError("ModManager: max-player frame or sponge traversal continuation changed")
+    print("ModManager: verified /setmaxplayers and all four sponge traversal checks")
+
     for table, slot, name in (("clientInstanceVtable", "clientTopScreenNameSlot", "clientTopScreenName"),
                                ("clientInstanceVtable", "clientMainSceneStackSlot", "clientMainSceneStack"),
                                ("clientInstanceVtable", "clientSceneStackSlot", "clientSceneStack"),
                                ("sceneStackVtable", "sceneStackTopSlot", "sceneStackTop")):
         if vtable_target(table, slot) != targets[name]:
-            raise ValueError(f"InvMove: {table} does not point to {name}")
+            raise ValueError(f"InventoryMove: {table} does not point to {name}")
     top = targets["clientTopScreenName"]
     begin, end = (bytes([constant(name)]) for name in ("sceneStackBeginOffset", "sceneStackEndOffset"))
     if (at_rva(top + 15, 6) != b"\xFF\x90" + struct.pack("<I", constant("clientSceneStackSlot") * 4) or
@@ -410,14 +527,14 @@ def verify_mapped(data):
             direct_call_target(top + 0x31) + 0x47 != targets["sceneStackPriority"] or
             at_rva(targets["sceneStackPriority"], 11) != b"\x8B\x42\x04\x8B\x48" + end + b"\x39\x48" + begin + b"\x74\x3A" or
             at_rva(targets["sceneStackTop"], 6) != b"\x8B\x41" + begin + b"\x3B\x41" + end):
-        raise ValueError("InvMove: unexpected active SceneStack selection order or top layout")
+        raise ValueError("InventoryMove: unexpected active SceneStack selection order or top layout")
     for table, store, name in (("craftingControllerVtable", "craftingControllerStore", b"CraftingScreenController"),
                                  ("chestControllerVtable", "chestControllerStore", b"ChestScreenController")):
         rtti_name = b".?AV" + name + b"@@\0"
         if (at_rva(targets[store], 6) != b"\xC7\x06" + struct.pack("<I", image_base + constant(table)) or
                 at_rva(rtti_locator(table)[3] - image_base + 8, len(rtti_name)) != rtti_name):
-            raise ValueError(f"InvMove: unexpected {table} constructor or RTTI")
-    print("InvMove: top client-first scene stacks and native crafting/chest controller identities verified")
+            raise ValueError(f"InventoryMove: unexpected {table} constructor or RTTI")
+    print("InventoryMove: top client-first scene stacks and native crafting/chest controller identities verified")
 
     player_slots = (
         ("gameModeVtable", "gameModeAttackSlot", "gameModeAttack"),
@@ -470,10 +587,59 @@ def verify_mapped(data):
         raise ValueError("Player: unexpected stack copy, empty-stack singleton, or chest block layout")
     print("Player: native attack/animation, item use, armor and offhand layouts, stack operations and chest identity verified")
 
+    if (targets["webActorTypeCall"] != targets["webEntityInside"] + 11 or
+            at_rva(targets["webActorTypeCall"], 6) != b"\xFF\x90" + struct.pack("<I", 4 * constant("actorTypeSlot")) or
+            at_rva(targets["playScreenSolidRayCall"] + 0x1C, 2) != b"\x6A" + bytes([constant("hitResultSize")]) or
+            at_rva(targets["makeEntityHit"] + 0x95, 3) != b"\xC2\x10\x00"):
+        raise ValueError("Combat: unexpected actor type slot or entity hit-result ABI")
+    swing = targets["localPlayerSwing"]
+    if (vtable_target("localPlayerVtable", "localPlayerSwingSlot") != swing or
+            at_rva(swing + 0x4C, 17) != b"\xC7\x86\x78\x05\x00\x00\xFF\xFF\xFF\xFF\xC6\x86\x74\x05\x00\x00\x01" or
+            at_rva(swing + 0x12E, 1) != b"\xC3"):
+        raise ValueError("Combat: unexpected LocalPlayer swing slot, animation fields or return ABI")
+    print("Combat: native entity type and hit result, and local arm swing verified")
+
+    remaining = (
+        ("localPlayerVtable", "actorNameSlot", "actorVisualName"),
+        ("localPlayerVtable", "playerItemUseSlot", "playerItemUseTime"),
+        ("chestControllerVtable", "chestStackSlot", "chestStackRead"),
+        ("chestControllerVtable", "chestCanInteractSlot", "chestCanInteract"),
+        ("chestControllerVtable", "chestLeaveSlot", "chestLeave"),
+        ("chestManagerVtable", "chestManagerStackSlot", "chestManagerStack"),
+        ("levelContainerModelVtable", "containerModelStackSlot", "containerModelStack"),
+        ("localPlayerVtable", "playerImmobileSlot", "playerImmobile"),
+        ("paintingRendererVtable", "paintingRenderSlot", "paintingRender"),
+        ("flyingItemRendererVtable", "flyingItemRenderSlot", "flyingItemRender"),
+    )
+    for table, slot, name in remaining:
+        if vtable_target(table, slot) != targets[name]:
+            raise ValueError(f"Additional port: {table} does not point to {name}")
+    callback = targets["chestAutoPlaceCallback"]
+    auto_place = targets["chestAutoPlace"]
+    read = targets["chestStackRead"]
+    if (direct_call_target(callback + 19) != targets["chestAutoPlace"] or
+            at_rva(callback + 14, 5) != b"\x68\xFF\xFF\xFF\x7F" or
+            at_rva(auto_place + 0x3E, 10) != b"\x8B\x80" + struct.pack("<I", 4 * constant("chestCanInteractSlot")) + b"\xFF\xD0\x84\xC0" or
+            at_rva(auto_place + 0x2A3, 3) != b"\xC2\x0C\x00" or
+            at_rva(read + 0x8A, 3) != b"\xC2\x08\x00" or
+            at_rva(read + 0x39, 6) != b"\x8B\xB9" + struct.pack("<I", constant("chestManagerOffset")) or
+            at_rva(targets["chestLeave"], 8) != b"\xC6\x81" + struct.pack("<I", constant("chestLeaveRequestedOffset")) + b"\x01\xC3"):
+        raise ValueError("ChestStealer: unexpected native quick-move, stack getter or container manager ABI")
+    print("ChestStealer: chest slot lookup, bounds-checked model, native quick-move and leave-screen bindings verified")
+
+    lerp = targets["flyingItemElapsed"]
+    constant_address, = struct.unpack("<I", at_rva(lerp + 3, 4))
+    duration, = struct.unpack("<f", at_rva(constant_address - image_base, 4))
+    if at_rva(lerp - 4, 7) != b"\x66\x0F\x5A\xC8\x0F\x2F\x0D" or abs(duration - .15) > 1e-6:
+        raise ValueError("Vanilla+: unexpected animation age register or stock duration")
+    if at_rva(targets["paintingRender"] + 0x1F7, 3) != b"\xC2\x08\x00":
+        raise ValueError("NoPaintingCrash: unexpected render argument count")
+    print("Misc: native immobility, painting rendering and flying-item interpolation verified")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("exe", type=Path, help="path to the x86 Minecraft.Windows.exe")
+    parser.add_argument("exe", type=Path, help="path to a Minecraft Bedrock x86 executable")
     args = parser.parse_args()
     try:
         verify(args.exe)

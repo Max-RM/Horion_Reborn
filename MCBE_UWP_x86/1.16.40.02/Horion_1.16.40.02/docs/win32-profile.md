@@ -1,10 +1,18 @@
 # Minecraft 1.16.40.02 Win32 profile
 
-`Source/Win32/GameProfile.h` is specific to the PE32 executable with MD5
+`Horion/Win32/GameProfile.h` is specific to the PE32 executable with MD5
 `828a5114e3c7c8a1fda5d3b621cc1980`, the same input recorded in the x86 IDA
 database. The supplied x64 database and x64 executable have different input
 hashes, so the referenced x64 function entries were also compared with the
 actual executable before using them as anchors.
+
+The DLL reads the process's main PE32 executable. Its filename and exact
+`SizeOfImage` are not part of profile identity. The stock image (`0x02DAE000`)
+and Win32Craft's 1.16.40.02 x86 image (`0x02DAF000`, with an extra `.d3imp`
+section) use the same profile. Start-up logs the host timestamp and PE size,
+checks that the image covers the profile's RVAs, and requires the verified
+timestamp, executable `.text` layout, and native signatures. A patched host
+with a different layout needs its own profile before any hook is installed.
 
 | Reference path | x64 IDA VA | x86 RVA |
 |---|---:|---:|
@@ -53,22 +61,33 @@ in a local world can open the overlay. The client update controls menu focus
 and cursor ownership. Settings never submit commands from the renderer. If the
 optional overlay signatures or vtable checks fail, chat is unaffected.
 
+Win32Craft 1.16.40.02 checks the top `UIScene` after each frame and can
+recapture the mouse over a gameplay HUD even after `ClientInstance::releaseMouse`.
+When `win32craft.dll` is loaded, Horion also hooks the verified
+`UIScene::isShowingMenu` (`0x006A71F0`, slot `0x2F`, `this` in ECX and the
+result in AL). It answers true only for Win32Craft's call on the active HUD
+scene while ClickGUI is open. Win32Craft then shows and routes the normal
+desktop cursor. Closing the menu, changing scenes or unloading resumes the
+normal scene result and capture behavior.
+
 Compass uses this same HUD path and the verified local player's yaw, without
 installing a new game hook. A yaw of `0` faces `Z+`; `-90` faces `X+`. It does
 not require the construction bindings or the coordinates HUD to be enabled.
 
 ### Ctrl+L shutdown
 
-The native key feed recognizes Ctrl+L before ClickGUI handles typing. The
-client update closes the overlay, releases its HUD model reference and returns
-the mouse if ClickGUI owns it and the same HUD is still active. The worker
+The native key feed recognizes Ctrl+L before ClickGUI handles typing.
+Win32Craft also samples the chord while a window in the game process has focus,
+including its file picker. The client update closes the overlay, releases its
+HUD model reference, returns the mouse to the same HUD and posts `Uninjected.`
+in the local world. The worker
 stops new movement, item and clipboard operations and detaches the MinHook patches; the
 last callbacks can still call vanilla while their trampolines are valid.
-`Source/Win32/HookLifetime.cpp` checks the other threads' instruction pointers
+`Horion/Win32/HookLifetime.cpp` checks the other threads' instruction pointers
 and live stacks for DLL or trampoline addresses after detaching. Clipboard
-delegates must have released the C++/WinRT module lock before that check. If
-cleanup cannot be confirmed, the worker logs the reason and retains the DLL
-rather than freeing executable code a game thread might still return to.
+delegates must have released the C++/WinRT module lock before that check. The
+worker logs delays and continues waiting for the client and native callbacks
+before releasing the DLL.
 
 ## Construction input and 3D outlines
 
@@ -82,8 +101,70 @@ origin's native `BlockLegacy` type.
 The mouse callback takes one snapshot per physical right press before vanilla
 handles it. `LocalPlayer::normalTick` (`0x00842AB0`) only consumes that press
 from the same client/world while playing. It drains pending native commands
-at `Commands/tick` using a retained, verified HUD model. A world or dimension
-change clears incomplete selections, commands, and replay history.
+at `Commands/tick` using a retained, verified HUD model. `ClientInstanceScreenModel::executeCommand`
+at `0x005C8ED0` returns AL with `ret 4`; the result is taken from `[EBP-0x5D]`
+at `0x005C932F` (zero for submission, e.g. four on the disabled-command path).
+A world or dimension change clears incomplete selections, commands, and replay
+history. The separate recovery entry for a submitted `bh_build_…` area is keyed
+by the integrated DBStorage path and dimension.
+
+Schematic import captures the options, coordinates, and world before opening
+the picker. **Import schematic** always requires a selection, through WinRT on
+UWP or `IFileOpenDialog` on Win32Craft. Client update enables AutoBuilder and
+closes ClickGUI once the plan has been accepted in the same world.
+
+Distant batches use the main `ChunkSource` owned by `Dimension + 0xA4`, as in
+the native command-area factory at `0x00F7B607`. The authoritative player tick
+(`0x0102B0D0`) checks the integrated `ServerLevel`, actor ID, and `Dimension + 0x8C`
+to sample the requested columns, including those beyond the player's chunk view.
+`0x01517960` uses ECX for the source, fills a two-pointer native reference,
+and returns with `ret 8`. It requires `LevelChunk + 0x4C` state nine or higher
+at `0x015179B0`. Horion releases each reference on the server thread.
+The deadline extends when additional chunks are ready. The HUD sender removes
+the temporary area after the last fill has had time to execute, on Ctrl+L when
+available, or upon return to the save.
+ClickGUI holds the selected index at `PlayerInventory + 0x8` by invoking the
+same native hotbar selector at `0x001085E0` used by Scaffold Spoof.
+
+### ModManager bindings
+
+The x86 detours check the owning world from the native command or region and
+use MinHook trampolines for the stock paths. Ctrl+L removes all DLL-owned
+detours. No RVA from the x64 reference is used.
+
+| Option | 1.16.40.02 UWP / Win32Craft RVA and ABI evidence |
+|---|---|
+| `/fill` | `FillCommand::execute` (`0x00FC7670`, vtable `0x025514A8` slot 1) checks the signed volume in ECX at `0x00FC77CE`. The valid branch continues at `0x00FC792F`. The detour recomputes the volume from the two corners at `[EBP-0xC8]` and `[EBP-0x48]` and checks the level of the command origin at `[EBP+8]`. |
+| `/tickingarea` | The manager loads the dimension into EDI, the name string into ESI, and the bounds into a local at `0x01646881`. The checks at `0x01646899` and `0x016468AB` limit area count to ten and rectangle size to 100 chunks. The native add path resumes at `0x016468B8` for the verified host `Dimension + 0x24`. |
+| EPPL piston limit | The two unsigned 12-block checks are at `0x013F20C4` and `0x013F256A`. Both functions get `BlockSource&` at `[EBP+8]`; the constructor at `0x01508DCF` stores its dimension at `+0x18`. The native results are enabled only for the integrated world or its client counterpart. |
+| EPPL optimization | `PistonBlockActorRenderer` slot 2 (`0x00932530`) loads the region at `[EBP-0x14]` and actor at `[EBP-0x44]`. At `0x009326D1` the detour uses end-of-tick interpolation (`XMM1 = 1`) for the head. `MovingBlockActorRenderer` slot 2 (`0x00931CB0`) calls the offset helper `0x013EEDB0` at `0x00931DB6`, with the actor in ECX, the region in EDI (also pushed), and the output in EAX at `[EBP-0x58]`. The detour uses the native zero result and consumes the two stack arguments (`ret 8`). Other callers of the helper keep their original motion and collision calculations. |
+| Brison infinite water | `LiquidBlockDynamic` slot 1 (`0x014651E0`) reaches the tick path and its four horizontal spread calls. At `0x014651BF`, after the native eligibility check in `0x014650F0`, the detour sets the depth argument at `[EBP+0x10]` to zero, only for the integrated server's region in EDI and a verified liquid block at `[EBP-4]`. The native call to `0x01465040` selects the source state and schedules the next update. |
+| Nether height | `NetherDimension` passes 128 at `0x019709D0` to the native dimension constructor. The local adapter supplies 256 when the level argument at `[EBP+8]` is the integrated server level or its tracked client counterpart. The switch applies when a dimension is created. |
+| Max players | The native execute entry `0x00FE9010` calls the setter `0x00F01B00` at `0x00FE9076`. The cap check at `0x00F01B20` can use the ordinary native store at `0x00F01B36` when the setter's return address, NetworkHandler vtable, and integrated command origin match. The lower bound is unchanged. |
+| Unlimited sponges | The native sponge traversal keeps the region at EDI (`0x014CAECE`, `[EBX+8]`). Expansion checks at `0x014CAFFE`, `0x014CB067`, `0x014CB0B6` and count check at `0x014CB0F4` can continue for the authoritative world. |
+
+Command origin slot 5 returns the level for `PlayerCommandOrigin + 0x20` or
+`ServerCommandOrigin + 0x18`. `VirtualCommandOrigin + 0x24` delegates to the
+same slot on its underlying origin. AutoBuilder's temporary allowances match
+its exact fill rectangle or ticking-area name and are consumed by the native
+check. The rest of command execution, including permissions, remains native.
+
+The byte matcher supports full-byte and half-byte masks. On 1.14.3002.0 x86,
+the piston checks match uniquely at `0x0132F082` and `0x0132F5B3`, the ticking-area
+check at `0x0155D609`, and the max-player check at `0x00E270A0`. The sponge
+frame and four checks also match uniquely. The surrounding ownership and fill
+layouts differ; the DLL still requires the 1.16.40.02 profile. Structure
+limits, End gateway, and village size have no verified UWP binding in this build.
+
+The user confirmed long lines into unloaded terrain in game. For regression
+checks, import a small classic schematic and check `/tickingarea list`,
+Undo/Redo, and Ctrl+L during a distant build. Rejoin the same save if it closes
+during area cleanup. To verify the new ModManager switches in game, compare
+slime blocks moved by a piston with **EPPL optimization** off and on, and
+check whether an isolated water stream creates source blocks with **Brison
+infinite water** enabled.
+
+### Native 3D outlines
 
 The native selection pass (`0x00994B30`) provides the live
 `LevelRendererPlayer` and a `BaseActorRenderContext`. Like the vanilla call
@@ -163,20 +244,20 @@ an adjacent support face, preserving the SurvivalMode wrapper. Pillar reads
 Space from the native key feed and sets vertical motion only if placement
 actually changed the target.
 
-AutoBridge's `Spoof` checkbox is bound independently. Vanilla `button.slot1`
+Scaffold's `Spoof` checkbox is bound independently. Vanilla `button.slot1`
 calls the x86 hotbar selector at `0x001085E0` with `IClientInstance` in `ECX` and
 the 1-based slot in `EDX`. Its checked store (`0x0010861C`) uses the player's
 `PlayerInventory + 0x8`. The port probes slots 0–8 using the existing native
 inventory getter, calls the selector if the player is not holding a block,
 then defers placement until a later tick. No item is inserted or replaced.
 
-AreaBreak records the hit state before the original start-mining call and
+Nuker records the hit state before the original start-mining call and
 queues the sweep only when native Creative mining succeeds. Automatic sweeps
 need the separate `Auto destroy` switch. Each local player tick checks at most
 96 cells and attempts at most four eligible blocks via virtual slot 1. The
 job is discarded on a world/participant change, menu pause, or disable. No
 server network hooks, forged packets, or extended mining range are needed.
-FastBreak scales the computed positive mining delta in `XMM1` immediately
+InstaBreak scales the computed positive mining delta in `XMM1` immediately
 before native code adds it to progress at `GameMode (EDI) + 0x1C`. The stock
 hardness, progress threshold, and server validation still run. All new tools
 are disabled when the DLL starts.
@@ -220,6 +301,7 @@ is overwritten, so when disabled or detached the next call uses vanilla timing.
 | BlockLegacy name store at `+0x8` | `0x01404102` |
 | Overworld time-of-day virtual function, slot 53 | `0x01547C10` |
 | Local camera-to-player sync and native Euler conversion | `0x00849420`, `0x000EAD50` |
+| Waypoint save identity | `ServerLevel` slot `0x1C` (`0x01029390`) reads `LevelStorage*` at `+0x1C24`. `DBStorage` (`0x025BCF5C`) snapshot slot `0x15` (`0x01610640`) reads the directory string at `+0x70`, including the length and SSO capacity at `+0x80`/`+0x84`. |
 
 The actor query returns a native `{count, pointer}` span via caller-provided
 storage; the query takes the same AABB, flags and excluded-actor span as
@@ -233,11 +315,23 @@ and extra nameplates, not as native item icon rendering.
 
 TimeChanger matches the local client dimension via `Dimension + 0x24`; it
 does not touch the server clock. Freelook skips the verified local camera
-heading sync while enabled. ShakeControl removes roll from the quaternion at
+heading sync while enabled. NoHurtcam removes roll from the quaternion at
 `Camera + 0x80` using the native Euler convention around the same sync call.
-They do not use a network hook. Waypoints are keyed by the active world and
-are cleared when it is left or replaced. Nether/Overworld projection optionally
-converts X and Z by the native 8:1 ratio.
+They do not use a network hook. Waypoints follows the integrated `ServerLevel`
+chain and reads the immutable DBStorage directory used by the snapshot routine.
+The directory is a key into Horion's own files under `LocalState` on UWP
+or `%AppData%\MinecraftPE\games\Horion` on Win32Craft. The file header
+verifies the full key; commands replace the previous data after a complete
+write. Missing storage bindings leave session-local waypoints available.
+Nether/Overworld projection optionally
+converts X and Z by the native 8:1 ratio. Compass displays current-dimension
+waypoints at their bearings, independent of the projected overlay.
+
+Win32Craft uses the `win32craft.dll`/`Win32Bootstrap` identity check to choose
+its settings directory and cursor adapter. UWP uses package `LocalState`.
+`Horion/Win32/Settings.cpp` loads `settings.json` before the overlay becomes
+active and replaces it after a complete write. Keybind changes persist on
+`.config save` or on Ctrl+L after client cleanup.
 
 `Hud.cpp` draws the additional HUD widgets. FPS samples native HUD frames;
 CPS counts mouse-down edges in the last real-time second. Keystrokes use the
@@ -267,8 +361,8 @@ same unique ID (`Actor + 0xC8`), dimension and integrated Level (`+0x2BC`). LAN
 guests, remote servers, other entities, and the dedicated server are unchanged.
 The input-controlled effects write the native motion vector at `Actor + 0x3D4`
 through the verified setter on the client tick. Detours use the x86 thiscall
-stack layout with a fastcall adapter. FallGuard passes zero to the two native
-fall-damage methods. VelocityTune adjusts the native change in motion before
+stack layout with a fastcall adapter. NoFall passes zero to the two native
+fall-damage methods. Velocity adjusts the native change in motion before
 the ServerPlayer wrapper reads it. No packet is constructed by the port.
 
 `Step` temporarily sets `Actor + 0x1AC` for the scoped native move and restores
@@ -281,7 +375,15 @@ revalidated fallback position before phasing and attempts to restore it if
 the player's bounding box is blocked when phasing ends. Client update cleans
 up owned sneak/sprint state and an active phase before Ctrl+L detaches hooks.
 
-For `InvMove`, the game thread reads the current top `UIScene` only while Alt
+Spectator also skips the inside-block draw for the active local phase actor.
+PlayScreen calls `FullScreenEffectRenderer` at `0x005A050C`, passing the viewed
+actor as the third stack argument (`[EBP+0x10]` in `0x00958A30`). The detour at
+`0x00958EC8` skips the tint lookup and `0x009590C0` block draw by using the
+renderer’s original no-draw exit at `0x00958EF2` (`ret 0x10`). The other
+fullscreen effects have already run. This is the x86 counterpart of the
+inside-block draw skipped by the original x64 Spectator.
+
+For `InventoryMove`, the game thread reads the current top `UIScene` only while Alt
 is held. The client stack getter at `0x0011A7F0` (slot 206, `ClientInstance +
 0x340`) precedes the main stack getter `0x0011A800` (slot 207), following
 `ClientInstance::getTopScreenName` at `0x00117800` and its choice at
@@ -320,18 +422,18 @@ authoritative ServerLevel, unique ID, dimension, and input state). The shared
 the server callback and gives any queued Item NBT operation priority. Each
 inventory effect rechecks Creative and command permission on that actor. Gear
 changes use native ItemStack copies, the native equipment/inventory setters
-and the existing inventory sync. StackLimit consults the native compatibility
+and the existing inventory sync. StackableItem consults the native compatibility
 predicate and per-item limit, ignores user tags (`ItemStack + 0x10`), and only
 changes counts in temporary copied stacks before calling the setters. Cleanup
 uses the native drop result before clearing the slot.
 
-ChestAssist uses the fresh native crosshair block hit, loaded-chunk lookup,
+ChestAura uses the fresh native crosshair block hit, loaded-chunk lookup,
 and ordinary `GameMode::buildBlock` interaction with an empty hand. MidClick
 uses the same post-pick point as the mob SNBT reader but only accepts a
-RemotePlayer in the current local Level. FriendFilter guards the local
-GameMode's attack entry against those session names only. EntityFilter
-filters the actor sample used by Visual. QuickEat alters the per-use timer
-argument, not an Item definition; SwingAnim supplies a zero presentation value
+RemotePlayer in the current local Level. NoFriends guards the local
+GameMode's attack entry against those session names only. AntiBot
+filters the actor sample used by Visual. FastEat alters the per-use timer
+argument, not an Item definition; NoSwing supplies a zero presentation value
 without intercepting input or swing events. The adapters do not fabricate
 packets or apply to LAN guests, dedicated servers, or remote worlds.
 
@@ -342,9 +444,46 @@ stacks. Verify item counts and old gear after each operation. Repeat with a
 shield in the offhand, customized armor, or tagged stacks to check they stay
 unchanged. Queue `.inv clean` with a single unkept category; verify drops
 appear in the world and `.inv stop` cancels. Approach a regular chest with an
-empty hand, compare food timing, and check that SwingAnim does not suppress
-mining. Check `.bh diag`, the friend roster, and Ctrl+L. AutoLoot's native
-quick-transfer entry is not part of this pass.
+empty hand, compare food timing, and check that NoSwing does not suppress
+mining. Check `.bh diag`, the friend roster, and Ctrl+L. ChestStealer's native
+quick-transfer smoke test is below.
+
+## ChestStealer, Combat and remaining Misc modules
+
+| Binding | x86 evidence |
+|---|---|
+| Open chest slot lookup | `0x002BF820` (`ChestScreenController` slot `0x32`, `ret 8`). The controller's `+0x85C` points to `ChestContainerManagerController` (`0x025D0A10`); its slot 2 (`0x01279C60`) resolves the collection. `LevelContainerModel` slot 8 (`0x012A0640`) checks the slot against the vector of 96-byte stacks. |
+| Native chest quick-move and close | `0x002C9190` calls `0x002BE860` with count, string reference and slot (`ret 0xC`). Quick-move checks slot `0x23` (`0x005452B0`) before transferring. Slot `0xD` (`0x003AAEC0`) sets the normal leave-screen flag at `+0x5B8`. |
+| Combat entity selection | The virtual call at `0x015042DB` verifies actor type slot `0x9F` beyond the NoWeb detour. The native entity constructor `0x0164D6F0` writes the 92-byte result with four arguments (`ret 0x10`). Attack and the SurvivalMode fallback are shared with NoFriends. |
+| Native combat swing | `LocalPlayer` slot `0xCC` (`0x008452C0`, no stack arguments) starts the normal swing at `Mob + 0x574` and resets its timer at `+0x578`. |
+| AntiImmobile and NoPaintingCrash | Player slot `0x55` (`0x01244990`) reports immobility. `PaintingRenderer` slot 2 (`0x008BC290`, `ret 8`) reads the painting at the start of its render data. |
+| Vanilla+ | `FlyingItemRenderer`'s render entry is `0x001AD630`. `0x001AD6CC` compares the transient XMM1 age with the stock 0.15-second duration; the bridge scales age without modifying item state. |
+
+ChestStealer checks the top client-first scene and the chest's own interaction
+predicate for a local Creative operator. It waits for the earlier slot change
+before sending another native UI action and only closes when eligible stacks
+are gone. Combat checks the current local actor span and uses the player's own
+game mode. It traces visibility through the original block-ray function, using
+the Build Reach trampoline if installed, so the visibility ray keeps its own
+range. Selection tuning does not write mob dimensions or change authoritative
+attack limits. The local Teams filter uses name colors; the native alliance slot
+returns false in this profile.
+
+Fucker and Teleport reuse the loaded-region block checks. Teleport submits the
+ordinary `/tp` command via the verified local HUD sender. Freecam applies
+the existing Creative Spectator controls to the local avatar and validates its
+saved footing again before restoring the starting pose. Ctrl+L restores that
+pose on the client thread when the same clear local world is still active.
+
+New-module smoke tests (pending in-game): separately try ChestStealer with both a
+small and a double chest, an almost full backpack, and the close delay. Test
+Combat helpers on mobs in a disposable local world, including a target behind
+a block and a fully drawn bow. Check an ordinary attack with Teams enabled on
+matching and different name colors. Test Teleport with teleport permission and
+verify the return from Freecam after both toggling it off and pressing
+Ctrl+L. Compare item pickup and painting presentation before and after the
+respective Misc switch. `.bh diag` reports binding counts for Combat, Misc
+and Player.
 
 ## Clipboard and item NBT
 
@@ -393,7 +532,7 @@ against a distant block, and
 compare lighting with FullBright on and off at night. Try `.nbt read` on a
 known item, then `.nbt give` to an empty slot, and verify persistence after
 reopening the world. `.bh diag` reports the stages observed since DLL startup
-and the location of `BuildHelperWin32.log`.
+and the location of `HorionWin32.log`.
 Startup and first-use messages are also sent to `OutputDebugString`.
 
 For the new modules, right-click a pig with `Nbt` enabled; test `.nbt read`
@@ -405,27 +544,31 @@ Finally, try Ctrl+L both during play and with ClickGUI open, and check mouse
 capture, native timing and whether the DLL can be loaded again.
 
 World smoke test: use plain blocks in a disposable world. Bridge off a stone
-edge, then hold Space on a clear column with AutoPillar and blocks selected.
+edge, then hold Space on a clear column with Tower and blocks selected.
 Use a one-block-radius `Veinminer` sweep on mixed blocks in Creative, then
-compare mining identical blocks with the same tool and FastBreak off/on in
+compare mining identical blocks with the same tool and InstaBreak off/on in
 Survival. `.bh diag` reports the native binding and action count for each.
 
 Visual smoke test: hold a tool with stone elsewhere in the hotbar, enable
-`AutoBridge > Spoof`, and approach a safe edge. Check the slot really changes
+`Scaffold > Spoof`, and approach a safe edge. Check the slot really changes
 and that no block appears when the hotbar is empty. In the local world enable
 HUD FPS/CPS, TabGui, ArrayList and armor; test the arrows and visible-cursor
-clicks. Spawn a visible mob or add a waypoint with `.wp add test`, test the
-overlay/minimap, and compare the visible sky with TimeChanger enabled. In
-Freelook, walk forward while looking sideways, then turn it off; check native
-camera behavior before and after ShakeControl. Use `.bh diag` if a row is
+clicks. Spawn a visible mob to test the overlay/minimap. Add a point with
+`.wp add test`, turn toward it with `Compass > Show Waypoints` on, then rejoin
+the world and check `.wp list`. A second save should have its own list.
+Compare the visible sky with TimeChanger enabled. In Freelook, walk forward
+while looking sideways, then turn it off; check native
+camera behavior before and after NoHurtcam. Use `.bh diag` if a row is
 missing, and check unloading again with Ctrl+L.
 
 Movement smoke test (pending in-game): in a disposable local world check
 `.bh diag` for `24/24`, then try a nearby `.path xz` route over a one-block stair
 and cancel it with **W**. Use **Alt** to walk in an open chest; repeat without
 Alt and with chat open to check that neither moves. In Survival, compare a safe
-fall and a source of knockback with FallGuard and VelocityTune off/on. Test a
+fall and a source of knockback with NoFall and Velocity off/on. Test a
 ladder, a web, and a shallow pool before trying the other air effects one at a
-time. In Creative, enable Spectator from clear footing, move through a single
-wall, and disable it both outside and inside the wall. Check Ctrl+L while
-AutoSneak is active; then reload and confirm the switches start off.
+time. In Creative, enable Spectator from clear footing, fly through a thick
+wall in first person, and check that the block texture no longer fills the
+screen. Disable Spectator both outside and inside the wall and compare ordinary
+rendering. Check Ctrl+L while AutoSneak is active; then reload and confirm the
+switches start off.

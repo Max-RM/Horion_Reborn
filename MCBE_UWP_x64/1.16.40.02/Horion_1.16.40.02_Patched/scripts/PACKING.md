@@ -33,6 +33,8 @@ AutoBuilder VEH RVA log lines). Everything else stays out.
 - Exactly one built DLL:
   - x64: `x64\Release\Horion.dll` / `x64\Release\BuildHelper.dll`
   - x86: `Win32\Release\BuildHelper.dll`
+  - Win32Craft / McChinaDev (standalone Win32 projects): `Release\Horion.dll`,
+    `Release\HorionMcChinaDev.dll`
   - ARM32: `Horion_ARM32.dll` (version folder root)
 
 `x64\Release\xaudio2_9redist.dll` is a NuGet redist file copied to the output

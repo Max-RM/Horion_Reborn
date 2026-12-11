@@ -1,11 +1,11 @@
-#include "../Source/Win32/Movement.h"
+#include "../Horion/Win32/Movement.h"
 
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 
@@ -33,45 +33,45 @@ void motionTests() {
 	frame.playing = true;
 	frame.velocity = {.04f, -.3f, .02f};
 	const auto decide = [&](std::uint32_t bound = allMoveModules) { return movementDecision(settings, bound, keys, frame, memory); };
-	settings[MoveModule::AirFreeze] = settings[MoveModule::Hover] = true;
+	settings[MoveModule::AirStuck] = settings[MoveModule::Fly] = true;
 	auto move = decide();
 	check(move.changed && move.velocity.x == 0 && move.velocity.y == 0 && move.velocity.z == 0,
-	      "AirFreeze wins over Hover in the air");
-	check(near(decide(allMoveModules & ~moveBit(MoveModule::AirFreeze)).velocity.z, .22f),
+	      "AirStuck wins over Fly in the air");
+	check(near(decide(allMoveModules & ~moveBit(MoveModule::AirStuck)).velocity.z, .22f),
 	      "An unavailable module cannot suppress other movement");
-	settings[MoveModule::Thrust] = true;
+	settings[MoveModule::Jetpack] = true;
 	settings.thrustSpeed = 1.5f;
 	frame.pitch = -90;
 	keys.thrust = true;
-	check(near(decide().velocity.y, 1.5f), "Deliberately holding Thrust takes precedence over an air hold");
+	check(near(decide().velocity.y, 1.5f), "Deliberately holding Jetpack takes precedence over an air hold");
 	frame.pitch = std::numeric_limits<float>::quiet_NaN();
 	check(!decide().changed, "Do not write motion from invalid aim angles");
 	frame.pitch = 0;
 	keys.thrust = false;
 	settings = {};
-	settings[MoveModule::AirGlide] = settings[MoveModule::SlowFall] = true;
+	settings[MoveModule::AirSwim] = settings[MoveModule::Glide] = true;
 	move = decide();
-	check(near(move.velocity.z, .2f) && near(move.velocity.y, -.058f), "Gliding overrides SlowFall and steers in the air");
-	settings[MoveModule::CubeSlide] = settings[MoveModule::HopAssist] = true;
+	check(near(move.velocity.z, .2f) && near(move.velocity.y, -.058f), "Gliding overrides Glide and steers in the air");
+	settings[MoveModule::CubeGlide] = settings[MoveModule::Bhop] = true;
 	settings.slideSpeed = 2.f;
 	move = decide();
 	check(near(move.velocity.z, .6f) && near(move.velocity.y, -.023f) && !move.groundJump,
-	      "CubeSlide takes priority over AirGlide and HopAssist in midair");
+	      "CubeGlide takes priority over AirSwim and Bhop in midair");
 	frame.grounded = true;
 	move = decide();
-	check(move.groundJump && near(move.velocity.z, settings.hopSpeed), "HopAssist requests a native jump on the ground");
+	check(move.groundJump && near(move.velocity.z, settings.hopSpeed), "Bhop requests a native jump on the ground");
 	settings = {};
-	settings[MoveModule::SprintPlus] = settings[MoveModule::SpeedKeep] = true;
+	settings[MoveModule::Speed] = settings[MoveModule::NoSlowDown] = true;
 	settings.sprintSpeed = 2.f;
 	frame.usingItem = true;
-	check(near(decide().velocity.z, .266f), "SprintPlus provides a bounded ground-speed target");
-	settings[MoveModule::SprintPlus] = false;
-	check(near(decide().velocity.z, .10f), "SpeedKeep limits the walking slowdown during item use");
+	check(near(decide().velocity.z, .266f), "Speed provides a bounded ground-speed target");
+	settings[MoveModule::Speed] = false;
+	check(near(decide().velocity.z, .10f), "NoSlowDown limits the walking slowdown during item use");
 	frame.usingItem = false;
-	check(!decide().changed, "SpeedKeep leaves unused items alone");
+	check(!decide().changed, "NoSlowDown leaves unused items alone");
 
 	settings = {};
-	settings[MoveModule::JumpBoost] = settings[MoveModule::JumpHeight] = true;
+	settings[MoveModule::AirJump] = settings[MoveModule::HighJump] = true;
 	frame.grounded = false;
 	keys.jump = true;
 	check(!decide().changed, "Do not treat a ground jump as a second jump on its take-off tick");
@@ -84,30 +84,30 @@ void motionTests() {
 	check(decide().changed && !decide().changed, "Legacy hold repeats with a cooldown, not every tick");
 	keys.jump = false;
 	settings = {};
-	settings[MoveModule::SlowFall] = settings[MoveModule::WallClimb] = true;
-	check(near(decide().velocity.y, -.01f), "SlowFall applies only to descending airborne motion");
+	settings[MoveModule::Glide] = settings[MoveModule::Spider] = true;
+	check(near(decide().velocity.y, -.01f), "Glide applies only to descending airborne motion");
 	frame.wall = true;
 	frame.ledge = 1.f;
-	check(near(decide().velocity.y, .3f), "WallClimb slows as it approaches the crest");
+	check(near(decide().velocity.y, .3f), "Spider slows as it approaches the crest");
 	settings.avoidOvershooting = false;
-	check(near(decide().velocity.y, .6f), "WallClimb can use the full configured speed");
-	settings[MoveModule::WaterWalk] = true;
+	check(near(decide().velocity.y, .6f), "Spider can use the full configured speed");
+	settings[MoveModule::Jesus] = true;
 	frame.liquid = true;
-	check(near(decide().velocity.y, .095f), "WaterWalk rises in liquid without applying air modules");
+	check(near(decide().velocity.y, .095f), "Jesus rises in liquid without applying air modules");
 	keys.sneak = true;
 	check(!decide().changed, "Holding crouch allows diving");
 
 	settings = {};
-	settings[MoveModule::InvMove] = settings[MoveModule::Hover] = true;
+	settings[MoveModule::InventoryMove] = settings[MoveModule::Fly] = true;
 	frame.playing = frame.liquid = false;
 	frame.grounded = true;
 	keys.sneak = false;
-	check(!decide().changed, "Do not control movement in a non-gameplay scene unless InvMove is permitted");
+	check(!decide().changed, "Do not control movement in a non-gameplay scene unless InventoryMove is permitted");
 	frame.inventory = true;
 	keys.jump = true;
 	move = decide();
 	check(move.groundJump && near(move.velocity.z, .125f) && near(move.velocity.y, frame.velocity.y),
-	      "Verified inventory input takes its own walk/jump path, not Hover");
+	      "Verified inventory input takes its own walk/jump path, not Fly");
 	const auto tuned = scaledKnockback({1, 2, 3}, {3, 6, 1}, .5f, 0.f);
 	check(near(tuned.x, 2.f) && near(tuned.y, 2.f) && near(tuned.z, 2.f), "Scale the impulse, not the player's existing velocity");
 }

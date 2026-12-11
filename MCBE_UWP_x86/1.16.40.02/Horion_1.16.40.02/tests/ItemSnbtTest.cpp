@@ -1,9 +1,9 @@
-#include "../Source/Win32/ItemSnbt.h"
+#include "../Horion/Win32/ItemSnbt.h"
 
 #include <cstdlib>
 #include <iostream>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 void check(bool condition, const char* description) {
@@ -31,12 +31,24 @@ int main() {
 	      tagOnly->find("Count") == std::string::npos, "Tag-only export copies the tag compound, not the stack envelope");
 	check(!decodeItemSnbt(*simple, error, NbtExport::ItemUserTag) && error.find(".nbt save") != std::string::npos,
 	      "A plain stack has no tag-only export; direct the user to the explicit full export");
-	const auto typed = encodeItemSnbt(R"({Name:minecraft:filled_map,Count:1b,tag:{map_uuid:-9223372036854775808l,I:[I;0,-2147483648],B:[B;-128b,127b],Lore:["a\"b","back\\slash"],Float:100f,Double:-1.25e2,Flag:true}})", error);
+	const auto typed = encodeItemSnbt(R"({Name:minecraft:filled_map,Count:1b,tag:{map_uuid:-9223372036854775808l,I:[I;0,-2147483648],B:[B;-128b,127b,128b,255b],Lore:["a\"b","back\\slash"],Float:100f,Double:-1.25e2,Flag:true}})", error);
 	check(typed.has_value(), "Support signed map IDs, typed arrays, escaped strings and numeric suffixes");
 	const auto typedText = decodeItemSnbt(*typed, error);
 	check(typedText && encodeItemSnbt(*typedText, error) == typed, "Round-trip the native array and scalar types");
 
+	const std::string fireworks = R"({Count:64b,Damage:0s,Name:"minecraft:fireworks",WasPickedUp:0b,tag:{Fireworks:{Explosions:[],Flight:255b}}})";
+	const auto unsignedFlight = encodeItemSnbt(fireworks, error);
+	std::string signedFireworks = fireworks;
+	signedFireworks.replace(signedFireworks.find("255b"), 4, "-1b");
+	constexpr char flightByte[] = "\x01\x06\x00" "Flight\xFF";
+	check(unsignedFlight && encodeItemSnbt(signedFireworks, error) == unsignedFlight &&
+	      unsignedFlight->find(std::string_view(flightByte, sizeof(flightByte) - 1)) != std::string::npos,
+	      "The legacy 255b and signed -1b fireworks tags both encode a Byte containing 0xFF");
+	const auto fireworksText = decodeItemSnbt(*unsignedFlight, error);
+	check(fireworksText && encodeItemSnbt(*fireworksText, error) == unsignedFlight, "Round-trip the imported fireworks stack");
+
 	for (const auto invalid : {"[]", "{Name:air,Count:1b}", "{Count:1}", "{Name:stone,Count:128b}",
+	                          "{Name:stone,Count:255b}", "{Name:stone,Count:1b,tag:{x:256b}}", "{Name:stone,Count:1b,tag:{x:-129b}}",
 	                          "{Name:stone,Count:65b}", "{Name:stone,Count:1b,Name:air}", "{Name:stone,Count:1b,tag:8}",
 	                          "{Name:stone,Count:1b,tag:{a:[1,2b]}}", "{Name:stone,Count:1b,tag:{a:[L;1l]}}",
 	                          "{Name:stone,Count:1b,Block:{name:stone,states:9,version:17825808}}", "{Name:stone,Count:1b} extra"})

@@ -1,10 +1,11 @@
-#include "../Source/Win32/ClickGui.h"
+#include "../Horion/Win32/ClickGui.h"
+#include "../Horion/Win32/Hud.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 
@@ -14,6 +15,16 @@ struct TestCanvas : MenuCanvas {
 	void text(float, float, float, MenuColor, std::string_view value) override { labels.emplace_back(value); }
 	float textWidth(std::string_view value, float size) override { return value.size() * 6.f * size; }
 	bool has(std::string_view value) const { return std::find(labels.begin(), labels.end(), value) != labels.end(); }
+};
+
+struct PositionedCanvas : TestCanvas {
+	std::map<std::string, std::array<float, 2>, std::less<>> positions;
+	std::vector<std::pair<MenuRect, MenuColor>> fills;
+	void rectangle(MenuRect rect, MenuColor color) override { fills.emplace_back(rect, color); }
+	void text(float x, float y, float size, MenuColor color, std::string_view value) override {
+		TestCanvas::text(x, y, size, color, value);
+		positions[std::string(value)] = {x, y};
+	}
 };
 
 void check(bool condition, const char* description) {
@@ -118,7 +129,8 @@ int main() {
 	check(compassTools.compass.enabled, "Left click toggles Compass separately from HUD");
 	drawCompassMenu(visualX + 3.f, 28.f, false, true);
 	drawCompassMenu();
-	check(canvas.has("Opacity:") && canvas.has("Range:") && canvas.has("Use X/Z labels"), "Right click opens the compass settings");
+	check(canvas.has("Opacity:") && canvas.has("Range:") && canvas.has("Use X/Z labels") && canvas.has("Show Waypoints"),
+	      "Right click opens the compass settings");
 	drawCompassMenu(visualX + 12.f, 40.f, true);
 	drawCompassMenu(visualX + 12.f, 60.f, true);
 	drawCompassMenu(visualX + 12.f, 80.f, true);
@@ -137,7 +149,7 @@ int main() {
 	};
 	drawExtras();
 	check(canvas.has("Nbt") && canvas.has("NbtReadFix") && canvas.has("NightMode") && canvas.has("RainbowSky") &&
-	      canvas.has("Zoom") && canvas.has("Misc") && canvas.has("TimeScale"), "List each validated optional module in its original category");
+	      canvas.has("Zoom") && canvas.has("Misc") && canvas.has("Timer"), "List each validated optional module in its original category");
 	const auto collapsedLabels = canvas.labels;
 	check(!extras.nbt.inspectMob && extras.nbt.fullItemRead && !extras.localView.zoom && !extras.localView.timeScale,
 	      "Keep camera, speed and mob export opt-in, while still reading full item stacks by default");
@@ -157,7 +169,7 @@ int main() {
 	check(canvas.has("Magnification:") && canvas.has("Smooth"), "Zoom exposes magnification and smooth transition settings");
 	drawExtras(480.f / 7.f * 5.5f + 3.f, 18.f, false, true);
 	drawExtras();
-	check(canvas.has("Ticks per second:"), "TimeScale exposes a numeric rate instead of altering world time of day");
+	check(canvas.has("Ticks per second:"), "Timer exposes a numeric rate instead of altering world time of day");
 
 	ClickGui worldMenu;
 	Construction worlds;
@@ -169,7 +181,7 @@ int main() {
 		worldMenu.draw(canvas, {480, 252, worldX + 3.f, y, left, right, false, 0, {}}, worlds, aim, worldFeatures);
 	};
 	drawWorld();
-	for (const auto name : {"AutoBuilder", "AutoCords", "AutoBridge", "AutoPillar", "AreaBreak", "FastBreak"})
+	for (const auto name : {"AutoBuilder", "AutoCords", "Scaffold", "Tower", "Nuker", "InstaBreak"})
 		check(canvas.has(name), "The World window contains all six original modules when bound");
 	check(!worlds.worldTools.bridge && !worlds.worldTools.pillar && !worlds.worldTools.area && !worlds.worldTools.autoDestroy &&
 	      !worlds.worldTools.fastBreak, "Placement and excavation remain opt-in");
@@ -186,15 +198,15 @@ int main() {
 	drawWorld(59.f, false, true);
 	drawWorld(70.f, false, true);
 	drawWorld();
-	check(canvas.has("Mining speed (x):"), "FastBreak adjusts native mining speed");
+	check(canvas.has("Mining speed (x):"), "InstaBreak adjusts native mining speed");
 	worldFeatures.areaBreak = false;
 	drawWorld();
-	check(canvas.has("AutoBridge") && canvas.has("FastBreak") && !canvas.has("AreaBreak"), "Hide only the World helper with an unverified binding");
+	check(canvas.has("Scaffold") && canvas.has("InstaBreak") && !canvas.has("Nuker"), "Hide only the World helper with an unverified binding");
 	worldFeatures.bridgeSpoof = true;
 	drawWorld(70.f, false, true);
 	drawWorld(38.f, false, true);
 	drawWorld();
-	check(canvas.has("Spoof") && !worlds.worldTools.bridgeSpoof, "AutoBridge restores its Spoof checkbox, off by default");
+	check(canvas.has("Spoof") && !worlds.worldTools.bridgeSpoof, "Scaffold restores its Spoof checkbox, off by default");
 	canvas.labels.clear();
 	worldMenu.draw(canvas, {480, 252, worldX + 12.f, 48.f, true, false, false, 0, {}}, worlds, aim, worldFeatures);
 	check(worlds.worldTools.bridgeSpoof, "The Spoof checkbox changes the actual hotbar setting");
@@ -209,8 +221,8 @@ int main() {
 		visualMenu.draw(canvas, {480, 480, visualX + 4.f, y, l, r, false, 0, {}}, presentation, aim, visuals);
 	};
 	drawVisual(0);
-	for (const auto name : {"FullBright", "HUD", "Compass", "NightMode", "RainbowSky", "Zoom", "ClickGUI", "EntityOutline",
-	                       "PathLine", "NamePlates", "ChestOutline", "OreHighlight", "Minimap", "Waypoints", "TimeChanger", "Freelook", "ShakeControl"})
+	for (const auto name : {"FullBright", "HUD", "Compass", "NightMode", "RainbowSky", "Zoom", "ClickGUI", "ESP",
+	                       "Tracer", "NameTags", "ChestESP", "Xray", "Radar", "Waypoints", "TimeChanger", "Freelook", "NoHurtcam"})
 		check(canvas.has(name), "List all 17 Visual modules with validated bindings");
 	drawVisual(28, false, true);
 	drawVisual(0);
@@ -225,33 +237,33 @@ int main() {
 	Construction moving;
 	ClickGuiFeatures moves;
 	moves.movement = allMoveModules;
-	const float movementX = 4.f + 592.f * movementCategory / toolCategories.size();
+	const float movementX = 4.f + 592.f * movementCategory / (movementCategory + 1);
 	const auto drawMovement = [&](float y = 0, bool l = false, bool r = false, int scroll = 0, float height = 330) {
 		canvas.labels.clear();
 		movementMenu.draw(canvas, {600, height, movementX + 3.f, y, l, r, false, scroll, {}}, moving, aim, moves);
 	};
 	drawMovement();
 	check(canvas.has("Movement"), "Show the fifth ClickGUI window when any movement binding is available");
-	constexpr std::string_view registered[]{"AirFreeze", "AirGlide", "AutoSneak", "AutoSprint", "CubeSlide", "FallGuard", "FollowPath",
-	    "HopAssist", "Hover", "InvMove", "JumpBoost", "JumpHeight", "QuickClimb", "SlowFall", "Spectator", "SpeedKeep", "SprintPlus",
-	    "Step", "Thrust", "VelocityTune", "VoidGuard", "WallClimb", "WaterWalk", "WebPass"};
+	constexpr std::string_view registered[]{"AirStuck", "AirSwim", "AutoSneak", "AutoSprint", "CubeGlide", "NoFall", "FollowPath",
+	    "Bhop", "Fly", "InventoryMove", "AirJump", "HighJump", "FastLadder", "Glide", "Spectator", "NoSlowDown", "Speed",
+	    "Step", "Jetpack", "Velocity", "AntiVoid", "Spider", "Jesus", "NoWeb"};
 	check(std::size(registered) == moveCount, "Use the registered original Movement catalog");
 	for (const auto name : registered) check(canvas.has(name), "Show each of the 24 registered Movement modules");
-	check(!canvas.has("BlockPass") && !canvas.has("AutoGapple"), "Do not add modules that the original manager never registered");
+	check(!canvas.has("Phase") && !canvas.has("AutoGapple"), "Do not add modules that the original manager never registered");
 	drawMovement(18, true);
-	check(moving.movement[MoveModule::AirFreeze], "ClickGUI toggles the real Movement settings");
+	check(moving.movement[MoveModule::AirStuck], "ClickGUI toggles the real Movement settings");
 	drawMovement(49, false, true);
 	drawMovement();
 	check(canvas.has("All directions"), "Right-click exposes the module's settings");
 	drawMovement(49, false, true);
 	drawMovement(120, false, false, 20, 180);
-	check(canvas.has("WebPass") && !canvas.has("AirFreeze"), "Scroll the 24-module Movement window to the last row");
-	moves.movement = moveBit(MoveModule::AirFreeze);
+	check(canvas.has("NoWeb") && !canvas.has("AirStuck"), "Scroll the 24-module Movement window to the last row");
+	moves.movement = moveBit(MoveModule::AirStuck);
 	drawMovement();
-	check(canvas.has("Movement") && canvas.has("AirFreeze") && !canvas.has("WebPass"), "Gate modules separately on their native bindings");
+	check(canvas.has("Movement") && canvas.has("AirStuck") && !canvas.has("NoWeb"), "Gate modules separately on their native bindings");
 	moves.movement = 0;
 	drawMovement();
-	check(!canvas.has("Movement") && !canvas.has("AirFreeze"), "Do not show an empty Movement window");
+	check(!canvas.has("Movement") && !canvas.has("AirStuck"), "Do not show an empty Movement window");
 
 	ClickGui playerMenu;
 	Construction helpers;
@@ -263,16 +275,121 @@ int main() {
 		playerMenu.draw(canvas, {480, 350, playerX + 4, y, left, right, false, 0, {}}, helpers, aim, playerFeatures);
 	};
 	drawPlayer();
-	for (const auto name : {"Player", "Build Reach", "Nbt", "NbtReadFix", "AutoArmor", "ChestAssist", "EntityFilter", "FriendFilter",
-	                       "InventoryCleaner", "MidClick", "QuickEat", "StackLimit", "SwingAnim", "TotemSwap"})
+	for (const auto name : {"Player", "Build Reach", "Nbt", "NbtReadFix", "AutoArmor", "ChestAura", "AntiBot", "NoFriends",
+	                       "InventoryCleaner", "MidClick", "FastEat", "StackableItem", "NoSwing", "AutoTotem"})
 		check(canvas.has(name), "Keep existing Player tools and show the new bound rows");
-	check(!canvas.has("AutoLoot"), "Do not present an unimplemented transfer option");
+	check(canvas.has("ChestStealer") && !helpers.playerTools[PlayerModule::ChestStealer], "Show the transfer module only when bound; leave it off by default");
 	drawPlayer(60, true);
-	check(helpers.playerTools[PlayerModule::ChestAssist], "ClickGUI toggles ChestAssist without enabling another Player tool");
+	check(helpers.playerTools[PlayerModule::ChestAura], "ClickGUI toggles ChestAura without enabling another Player tool");
 	drawPlayer(60, false, true);
 	drawPlayer();
 	check(canvas.has("Range:"), "Player module settings expand on right-click");
-	playerFeatures.player = playerBit(PlayerModule::SwingAnim);
+	playerFeatures.player = playerBit(PlayerModule::NoSwing);
 	drawPlayer();
-	check(canvas.has("SwingAnim") && !canvas.has("ChestAssist") && canvas.has("Build Reach"), "Unavailable Player options do not affect existing tools");
+	check(canvas.has("NoSwing") && !canvas.has("ChestAura") && canvas.has("Build Reach"), "Unavailable Player options do not affect existing tools");
+	check(!canvas.has("ChestStealer"), "Hide ChestStealer when the chest bindings are unavailable");
+
+	ClickGui finalMenus;
+	Construction finalTools;
+	ClickGuiFeatures ports;
+	ports.player = playerBit(PlayerModule::ChestStealer);
+	for (unsigned i = 0; i < combatCount; ++i) ports.combat |= combatBit(static_cast<CombatModule>(i));
+	for (unsigned i = 0; i < miscCount; ++i) ports.misc |= miscBit(static_cast<MiscModule>(i));
+	canvas.labels.clear();
+	finalMenus.draw(canvas, {720, 300, 0, 0, false, false, false, 0, {}}, finalTools, aim, ports);
+	check(canvas.has("Combat") && canvas.has("Misc") && canvas.has("ChestStealer") &&
+	      canvas.has("BowAimbot") && canvas.has("NoPaintingCrash") && canvas.has("Vanilla+"), "Show the remaining bound gameplay modules");
+	finalMenus.draw(canvas, {720, 300, 720.f / 7.f * 2.f + 3, 18, true, false, false, 0, {}}, finalTools, aim, ports);
+	check(finalTools.combat[CombatModule::AutoClicker] && !finalTools.misc[MiscModule::Fucker], "The Combat window has independent controls");
+
+	ClickGui fullMenu;
+	ports.movement = allMoveModules;
+	ports.worldTools = true;
+	const float combatX = 4.f + 712.f * combatCategory / toolCategories.size();
+	fullMenu.draw(canvas, {720, 300, combatX + 3, 18, true, false, false, 0, {}}, finalTools, aim, ports);
+	check(!finalTools.combat[CombatModule::AutoClicker] && !finalTools.movement[MoveModule::AirStuck],
+	      "Combat also receives mouse clicks when all six categories are visible");
+
+	ClickGui compactMenu;
+	ports.player = allPlayerModules;
+	ports.buildReach = true;
+	const float compactWorld = 4.f + 392.f * 2 / toolCategories.size();
+	const float compactCombat = 4.f + 392.f * combatCategory / toolCategories.size();
+	compactMenu.draw(canvas, {400, 250, compactWorld + 4, 18, false, true, false, 0, {}}, finalTools, aim, ports);
+	canvas.labels.clear();
+	compactMenu.draw(canvas, {400, 250, 0, 0, false, false, false, 0, {}}, finalTools, aim, ports);
+	check(canvas.has("Block length:") && !canvas.has("Local reach:"), "The visible World row receives a right-click over the Player panel");
+	compactMenu.draw(canvas, {400, 250, compactCombat + 3, 18, true, false, false, 0, {}}, finalTools, aim, ports);
+	check(finalTools.combat[CombatModule::AutoClicker] && !finalTools.movement[MoveModule::AirStuck],
+	      "The visible Combat row receives a click over the Movement panel");
+
+	Construction bindings;
+	ClickGuiFeatures shortcuts;
+	shortcuts.keybinds = shortcuts.fullBright = true;
+	check(bindModule(bindings, shortcuts, "fullbright shift+ctrl+k", false).find("Ctrl+Shift+K") != std::string::npos,
+	      "A case-insensitive bind accepts either modifier order and prints a normalized label");
+	const MenuKeyPress wrong[]{{{'K', Ctrl}, 0}, {{'K', Ctrl | Shift | Alt}, 0}};
+	check(!applyModuleKeys(bindings, shortcuts, wrong, std::size(wrong)).changed, "A keybind needs the exact modifier mask");
+	const MenuKeyPress right[]{{{'K', Ctrl | Shift}, 0}};
+	check(applyModuleKeys(bindings, shortcuts, right, 1).changed && bindings.localView.fullBright, "A matching chord toggles once");
+	bindModule(bindings, shortcuts, "FullBright", true);
+	check(!applyModuleKeys(bindings, shortcuts, right, 1).changed, "Unbind clears both key and modifiers");
+	bindModule(bindings, shortcuts, "FullBright alt", false);
+	const MenuKeyPress alt[]{{{0x12, Alt}, 0}};
+	check(applyModuleKeys(bindings, shortcuts, alt, 1).changed && !bindings.localView.fullBright, "A legacy modifier-only bind still works");
+
+	ClickGui editor;
+	Construction text;
+	editor.draw(canvas, {480, 252, worldX + 3, 18, false, true, false, 0, {}}, text, aim, {true});
+	editor.draw(canvas, {480, 252, worldX + 12, 38, true, false, false, 0, {}}, text, aim, {true});
+	check(editor.editing(), "Open a text field to edit it");
+	const MenuKeyPress edits[]{{{0x25, Shift}, 3}, {{'X', Ctrl}, 3}, {{0x24, 0}, 3}};
+	editor.draw(canvas, {480, 252, 0, 0, false, false, false, 0, "1234\r", edits, std::size(edits)}, text, aim, {true});
+	check(text.builder.blockLengthText == "412" && editor.takeCopiedText() == "3", "Process text, caret moves and cut in native event order");
+
+	ClickGui importMenu;
+	PositionedCanvas importCanvas;
+	Construction importer;
+	importer.setBuilderMode(BuilderMode::Schematic);
+	ClickGuiFeatures importFeatures;
+	importFeatures.worldTools = importFeatures.schematics = importFeatures.timeScale = true;
+	importFeatures.tickingAreas = true;
+	importFeatures.mods.available = gameModBit(GameMod::Fill);
+	const auto drawImport = [&](float x = 0, float y = 0, bool right = false) {
+		importCanvas.labels.clear();
+		importCanvas.positions.clear();
+		importCanvas.fills.clear();
+		importMenu.draw(importCanvas, {720, 360, x, y, false, right, false, 0, {}}, importer, aim, importFeatures);
+	};
+	drawImport();
+	const auto manager = importCanvas.positions.at("ModManager");
+	check(manager[0] >= importCanvas.positions.at("World")[0] && manager[0] < importCanvas.positions.at("Misc")[0],
+	      "ModManager belongs to World in ClickGUI");
+	const auto builder = importCanvas.positions.at("AutoBuilder");
+	drawImport(builder[0] + 2, builder[1] + 2, true);
+	drawImport();
+	const auto firstMode = importCanvas.positions.at("Line");
+	auto previousY = firstMode[1];
+	for (const auto mode : {"Sticky", "Schematic", "Shapes"}) {
+		const auto p = importCanvas.positions.at(mode);
+		check(p[0] == firstMode[0] && p[1] > previousY, "Render every AutoBuilder mode on its own row");
+		previousY = p[1];
+	}
+	const auto filledBlue = [&](const auto& predicate) {
+		return std::any_of(importCanvas.fills.begin(), importCanvas.fills.end(), [&](const auto& shape) {
+			return shape.second.b > .7f && shape.second.r < .25f && predicate(shape.first);
+		});
+	};
+	const auto selectedY = importCanvas.positions.at("Schematic")[1];
+	check(filledBlue([&](MenuRect r) { return r.w == r.h && r.w > 5.f && r.y > selectedY && r.y < selectedY + 3.f; }),
+	      "Draw the active mode as a solid blue square");
+	const auto hasRule = [&](std::string_view above, std::string_view below) {
+		const auto top = importCanvas.positions.at(std::string(above))[1];
+		const auto bottom = importCanvas.positions.at(std::string(below))[1];
+		return filledBlue([&](MenuRect r) { return r.w > 30.f && r.h == 1.f && r.y > top && r.y < bottom; });
+	};
+	check(hasRule("Shapes", "Chat messages") && hasRule("Probe far end", "Commands/tick:"), "Draw blue rules between the AutoBuilder setting groups");
+	check(std::count(importCanvas.labels.begin(), importCanvas.labels.end(), "Import schematic") == 1 &&
+	      !importCanvas.has("Schematic path:") && !importCanvas.has("Open file picker") && !importCanvas.has("Browse schematics"),
+	      "Use a single explicit schematic import action");
 }

@@ -1,24 +1,26 @@
-#include "../Source/Win32/CursorLimitBridge.h"
-#include "../Source/Win32/GameProfile.h"
-#include "../Source/Win32/HookLifetime.h"
+#include "../Horion/Win32/CursorLimitBridge.h"
+#include "../Horion/Win32/GameProfile.h"
+#include "../Horion/Win32/HookLifetime.h"
 
 #include <cstdint>
 #include <iostream>
 
-using BuildHelper::Win32::bindCursorLimitBridge;
-using BuildHelper::Win32::cursorLimitDetour;
-using BuildHelper::Win32::bindBlockActionLimitBridge;
-using BuildHelper::Win32::blockActionLimitDetour;
-using BuildHelper::Win32::bindCameraFovBridge;
-using BuildHelper::Win32::cameraFovDetour;
-using BuildHelper::Win32::bindTickInputBridge;
-using BuildHelper::Win32::tickInputDetour;
-using BuildHelper::Win32::bindMiningProgressBridge;
-using BuildHelper::Win32::miningProgressDetour;
-using BuildHelper::Win32::bindCollisionFlagBridge;
-using BuildHelper::Win32::collisionFlagDetour;
-namespace HookLifetime = BuildHelper::Win32::HookLifetime;
-namespace Profile = BuildHelper::Win32::Profile;
+using Horion::Win32::bindCursorLimitBridge;
+using Horion::Win32::cursorLimitDetour;
+using Horion::Win32::bindBlockActionLimitBridge;
+using Horion::Win32::blockActionLimitDetour;
+using Horion::Win32::bindCameraFovBridge;
+using Horion::Win32::cameraFovDetour;
+using Horion::Win32::bindTickInputBridge;
+using Horion::Win32::tickInputDetour;
+using Horion::Win32::bindMiningProgressBridge;
+using Horion::Win32::miningProgressDetour;
+using Horion::Win32::bindCollisionFlagBridge;
+using Horion::Win32::collisionFlagDetour;
+using Horion::Win32::bindFlyingItemBridge;
+using Horion::Win32::flyingItemDetour;
+namespace HookLifetime = Horion::Win32::HookLifetime;
+namespace Profile = Horion::Win32::Profile;
 
 namespace {
 
@@ -156,7 +158,8 @@ __declspec(naked) void sampleCameraFrame(const void*, float, std::uint32_t, Samp
 	}
 }
 
-__declspec(naked) void sampleTimerFrame(const void*, float, std::uint32_t, Sample*) {
+using Entry = void(*)();
+__declspec(naked) void sampleXmm1Frame(const void*, float, std::uint32_t, Sample*, Entry) {
 	__asm {
 		push ebp
 		mov ebp, esp
@@ -165,7 +168,7 @@ __declspec(naked) void sampleTimerFrame(const void*, float, std::uint32_t, Sampl
 		movss xmm1, [ebp + 12]
 		movd xmm2, [ebp + 16]
 		stc
-		call tickInputDetour
+		call dword ptr [ebp + 24]
 		mov eax, [ebp + 20]
 		movss [eax], xmm1
 		movd [eax + 4], xmm2
@@ -175,6 +178,18 @@ __declspec(naked) void sampleTimerFrame(const void*, float, std::uint32_t, Sampl
 		pop esi
 		pop ebp
 		ret
+	}
+}
+
+void sampleTimerFrame(const void* timer, float elapsed, std::uint32_t marker, Sample* result) {
+	sampleXmm1Frame(timer, elapsed, marker, result, &tickInputDetour);
+}
+
+void __cdecl scaleItemAge(float* age) noexcept {
+	*age *= 6.f;
+	__asm {
+		xorps xmm2, xmm2
+		clc
 	}
 }
 
@@ -231,7 +246,6 @@ __declspec(naked) void nativeCollision() {
 	}
 }
 
-using Entry = void(*)();
 __declspec(naked) void sampleCollisionFrame(const void*, std::uint32_t, CollisionSample*, Entry) {
 	__asm {
 		push ebp
@@ -294,6 +308,14 @@ int main() {
 			std::cerr << "A camera, timer or mining bridge did not preserve the native register state.\n";
 			return 1;
 		}
+	}
+
+	bindFlyingItemBridge(&scaleItemAge, reinterpret_cast<void*>(&returnToTest));
+	Sample pickup{};
+	sampleXmm1Frame(nullptr, .125f, marker, &pickup, &flyingItemDetour);
+	if (pickup.range != .75f || pickup.xmm2 != marker || !(pickup.flags & 1)) {
+		std::cerr << "The pickup bridge must adjust XMM1 without changing the other registers or flags.\n";
+		return 1;
 	}
 
 	constexpr std::uint32_t enabled = 0x12345601, disabled = 0x12345600;

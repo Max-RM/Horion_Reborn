@@ -1,10 +1,11 @@
-#include "../Source/Win32/Construction.h"
-#include "../Source/Win32/ItemSnbt.h"
+#include "../Horion/Win32/Construction.h"
+#include "../Horion/Win32/ConstructionTerrain.h"
+#include "../Horion/Win32/ItemSnbt.h"
 
 #include <cstdlib>
 #include <iostream>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 
@@ -48,8 +49,8 @@ int main() {
 	tools.updateUndoHotkeys(false, true, false);
 	check(tools.drainTick().empty(), "Editing or an inactive world cannot trigger undo hotkeys");
 	tools.updateUndoHotkeys(true, true, false);
-	check(tools.drainTick() == std::vector<std::string>{"/fill 10 64 11 10 64 12 air", "/fill 10 64 16 10 64 17 air"},
-	      "Undo clears the same geometry as the original");
+	check(tools.drainTick() == std::vector<std::string>{"/fill 10 64 26 10 64 27 air", "/fill 10 64 21 10 64 22 air"},
+	      "Undo clears the generated geometry in reverse order");
 	tools.updateUndoHotkeys(true, true, false);
 	check(tools.drainTick().size() == 2 && tools.drainTick().empty(), "Holding Ctrl+Z does not requeue undo");
 	tools.redo();
@@ -128,4 +129,115 @@ int main() {
 	tools.setCordsMode(CordsMode::Clone);
 	check(tools.cords.cloneMask == CloneMask::None && tools.cords.cloneMove == CloneMove::None,
 	      "Switching to SetBlock clears clone-only choices before returning to Clone");
+
+	Construction delivery;
+	delivery.worldChanged({&level, &player, 0, {0, 63, 0}});
+	delivery.setBuilderEnabled(true);
+	delivery.builder.commandsPerTick = 2;
+	const BuildAim line{BlockHit{{10, 64, 10}, 3}, ViewAngles{0, 0}, "minecraft:stone"};
+	delivery.rightClick(line, true);
+	const auto attempted = delivery.commandsForTick();
+	check(attempted.commands == first, "Prepare a native tick without moving its commands out of the queue");
+	delivery.commandsSent(attempted, 1);
+	check(delivery.commandsForTick().commands.empty(), "Stop after a native command rejection");
+	delivery.undo();
+	const auto undo = delivery.commandsForTick();
+	check(undo.commands == std::vector<std::string>{"/fill 10 64 11 10 64 12 air"}, "Undo only the part submitted to the game");
+	delivery.commandsSent(undo, 0);
+	delivery.undo();
+	check(delivery.drainTick() == undo.commands, "A rejected undo leaves the operation available for retry");
+	delivery.redo();
+	const auto oldWorld = delivery.commandsForTick();
+	delivery.worldChanged({&level, &player, 1, {0, 63, 0}});
+	delivery.rightClick(line, true);
+	delivery.commandsSent(oldWorld, oldWorld.commands.size());
+	check(delivery.drainTick() == first, "A reply from the old dimension cannot advance the new queue");
+
+	const BuildContext world{&level, &player, 0, {10, 64, 10}, &otherLevel};
+	Construction schematic;
+	schematic.worldChanged(world);
+	schematic.setBuilderMode(BuilderMode::Schematic);
+	const std::vector<SchematicPlacement> blocks{{{11, 64, 10}, {12, 64, 10}, "stone"},
+	                                           {{400, 64, -401}, {400, 64, -401}, "sand", true}};
+	const auto imported = schematic.queueSchematic(world, blocks);
+	check(imported.queued && schematic.builder.enabled && imported.message.find("2 command(s)") != std::string::npos,
+	      "Import starts a disabled builder and keeps absolute cells and converter order");
+	constexpr std::string_view save = "worlds/test";
+	bool loaded = false;
+	unsigned probes = 0;
+	const auto probe = [&](const ConstructionArea& bounds) {
+		check(bounds[0] == BlockPosition{400, 64, -401} && bounds[1] == bounds[0], "Probe the exact distant batch only");
+		++probes;
+		return AreaReadiness{loaded ? 1u : 0u, 1u};
+	};
+	schematic.builder.commandsPerTick = 1;
+	auto batch = schematic.nativeBatch(world, 100, true, probe, save);
+	check(probes == 0 && batch.commands == std::vector<std::string>{"/fill 11 64 10 12 64 10 stone"},
+	      "A near batch uses neither a ticking area nor a probe");
+	schematic.commandsSent(batch, 1);
+	batch = schematic.nativeBatch(world, 110, true, probe, save);
+	check(batch.kind == ConstructionBatch::Kind::AddArea && schematic.pendingAreaRemovals.size() == 1,
+	      "Journal the exact named ticking area before submitting it");
+	const auto areaName = batch.areaName;
+	schematic.commandsSent(batch, 1);
+	check(schematic.nativeBatch(world, 120, true, probe, save).commands.empty() && probes == 1,
+	      "Wait for the hosted terrain probe before sending a distant command");
+	loaded = true;
+	batch = schematic.nativeBatch(world, 130, true, probe, save);
+	check(batch.commands == std::vector<std::string>{"/setblock 400 64 -401 sand"}, "Resume the distant build once its columns load");
+	schematic.undo();
+	schematic.commandsSent(batch, 1);
+	check(schematic.nativeBatch(world, 140, true, probe, save).commands == std::vector<std::string>{"/setblock 400 64 -401 air"},
+	      "A queued undo follows the completed build and starts with the last block");
+	schematic.worldChanged({});
+	auto nether = world;
+	nether.dimension = 1;
+	schematic.worldChanged(nether);
+	check(schematic.nativeBatch(nether, 150, true, probe, save).commands.empty(), "Never clean an area using another dimension's sender");
+	schematic.worldChanged(world);
+	check(schematic.nativeBatch(world, 160, true, probe, "worlds/other").commands.empty(), "Never clean a different save's area");
+	batch = schematic.nativeBatch(world, 170, false, {}, save);
+	check(batch.commands == std::vector<std::string>{"/tickingarea remove " + areaName}, "Recover the owned area on rejoining its save and dimension");
+	schematic.commandsSent(batch, 0);
+	check(schematic.nativeBatch(world, 180, true, probe, save).areaName == areaName, "Retain the area after rejected cleanup");
+	schematic.commandsSent(batch, 1);
+	check(schematic.pendingAreaRemovals.empty() && !schematic.hasActiveTickingArea(), "An acknowledged removal clears the journal");
+
+	Construction longLine;
+	const BuildContext westWorld{&level, &player, 0, {-48.f, 59.f, -160.f}, &otherLevel};
+	longLine.worldChanged(westWorld);
+	longLine.setBuilderEnabled(true);
+	longLine.builder.blockLengthText = "800";
+	longLine.builder.repeat = 1;
+	longLine.builder.gap = 0;
+	const BuildAim west{BlockHit{{-48, 59, -160}, 4}, ViewAngles{0, 90}, "minecraft:stone"};
+	longLine.rightClick(west, true);
+	unsigned columnsReady = 4;
+	const auto longProbe = [&](const ConstructionArea& bounds) {
+		return sampleConstructionColumns(bounds, [&](const auto& column) { return column[0] > -4 - static_cast<int>(columnsReady); });
+	};
+	const auto add = longLine.nativeBatch(westWorld, 100, true, longProbe, save);
+	check(add.kind == ConstructionBatch::Kind::AddArea && add.commands.front().find("-848 59 -160 -49 59 -160") != std::string::npos,
+	      "The reported 800-block line covers the exact 50 negative-coordinate chunk columns");
+	longLine.commandsSent(add, 1, 100);
+	check(longLine.nativeBatch(westWorld, 1000, true, longProbe, save).commands.empty(), "A partially loaded line waits for its remaining columns");
+	columnsReady = 35;
+	check(longLine.nativeBatch(westWorld, 14500, true, longProbe, save).commands.empty() &&
+	      longLine.nativeBatch(westWorld, 20000, true, longProbe, save).commands.empty(), "Newly ready chunks extend the wait beyond the original timeout");
+	columnsReady = 50;
+	const auto place = longLine.nativeBatch(westWorld, 20500, true, longProbe, save);
+	check(place.commands == std::vector<std::string>{"/fill -848 59 -160 -49 59 -160 stone"}, "Send the complete native line after the server reports all 50 columns ready");
+	longLine.commandsSent(place, 1, 20500);
+	check(longLine.nativeBatch(westWorld, 20550, true, longProbe, save).commands.empty() &&
+	      longLine.nativeBatch(westWorld, 21000, true, longProbe, save).kind == ConstructionBatch::Kind::RemoveArea,
+	      "Keep the ticking area for the last fill to execute before removal");
+
+	Construction shapes;
+	shapes.worldChanged(world);
+	shapes.setBuilderEnabled(true);
+	shapes.setBuilderMode(BuilderMode::Shapes);
+	shapes.builder.shape = BuilderShape::Sphere;
+	shapes.builder.sphereRadiusText = "2";
+	check(shapes.shouldBlockVanillaClick(line) && shapes.selection(line)[0].minimum == BlockPosition{10, 64, 11} &&
+	      shapes.selection(line)[0].maximum == BlockPosition{14, 68, 15}, "Sphere preview grows from the clicked face and suppresses vanilla placement");
 }

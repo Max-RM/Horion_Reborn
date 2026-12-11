@@ -1,12 +1,12 @@
-#include "../Source/Win32/BuildCommands.h"
+#include "../Horion/Win32/BuildCommands.h"
 
 #include <cstdlib>
 #include <iostream>
 #include <limits>
 
-using BuildHelper::Win32::BuildCommands;
-using BuildHelper::Win32::BuildContext;
-using BuildHelper::Win32::isBuildHelperCommand;
+using Horion::Win32::BuildCommands;
+using Horion::Win32::BuildContext;
+using Horion::Win32::isHorionCommand;
 
 void check(bool condition, const char* description) {
 	if (!condition) {
@@ -21,8 +21,8 @@ int main() {
 	BuildCommands commands;
 	auto run = [&](std::string_view command) { return commands.execute(command, context); };
 
-	check(isBuildHelperCommand(".coords") && isBuildHelperCommand(".bh\tnext"), "Recognize exact command prefixes");
-	check(!isBuildHelperCommand("hello") && !isBuildHelperCommand(".bhOther") && !isBuildHelperCommand("/fill"),
+	check(isHorionCommand(".coords") && isHorionCommand(".bh\tnext"), "Recognize exact command prefixes");
+	check(!isHorionCommand("hello") && !isHorionCommand(".bhOther") && !isHorionCommand("/fill"),
 	      "Leave ordinary chat and vanilla commands alone");
 	check(run(".coords").message == "X: -0.25  Y: 64.50  Z: 12.25", "Report feet coordinates");
 	check(run(".bh fill stone").message.find("both corners") != std::string::npos, "Reject incomplete selection");

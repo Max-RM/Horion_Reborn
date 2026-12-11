@@ -28,6 +28,11 @@ set "DLLSTEM="
 if not defined MAINDLL if exist "%ROOT%\x64\Release\BuildHelper.dll" call :pick "x64\Release\BuildHelper.dll" "x64\Release\"
 if not defined MAINDLL if exist "%ROOT%\x64\Release\Horion.dll" call :pick "x64\Release\Horion.dll" "x64\Release\"
 if not defined MAINDLL if exist "%ROOT%\Win32\Release\BuildHelper.dll" call :pick "Win32\Release\BuildHelper.dll" "Win32\Release\"
+if not defined MAINDLL if exist "%ROOT%\Win32\Release\Horion.dll" call :pick "Win32\Release\Horion.dll" "Win32\Release\"
+if not defined MAINDLL if exist "%ROOT%\Release\Horion.dll" call :pick "Release\Horion.dll" "Release\"
+if not defined MAINDLL if exist "%ROOT%\Release\HorionMcChinaDev.dll" call :pick "Release\HorionMcChinaDev.dll" "Release\"
+if not defined MAINDLL if exist "%ROOT%\Release\BuildHelper.dll" call :pick "Release\BuildHelper.dll" "Release\"
+if not defined MAINDLL if exist "%ROOT%\Release\BuildHelperMcChinaDev.dll" call :pick "Release\BuildHelperMcChinaDev.dll" "Release\"
 if not defined MAINDLL (
     echo [ERROR] Built DLL not found - run scripts\build.bat first.
     exit /b 1

@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="BetaConf|Win32">
+      <Configuration>BetaConf</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>15.0</VCProjectVersion>
+    <ProjectGuid>{6C979263-3391-4D1E-BA11-DFE5DDC1C1CD}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <SpectreMitigation>false</SpectreMitigation>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='BetaConf|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='BetaConf|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Platform)'=='Win32'">
+    <OutDir>$(ProjectDir)$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <LinkIncremental>true</LinkIncremental>
+    <LibraryPath>$(ProjectDir)minhook;$(VC_LibraryPath_x86);$(WindowsSDK_LibraryPath_x86);$(LibraryPath)</LibraryPath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath)</IncludePath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <LinkIncremental>false</LinkIncremental>
+    <LibraryPath>$(ProjectDir)minhook;$(VC_LibraryPath_x86);$(WindowsSDK_LibraryPath_x86);$(LibraryPath)</LibraryPath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath)</IncludePath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='BetaConf|Win32'">
+    <LinkIncremental>false</LinkIncremental>
+    <LibraryPath>$(ProjectDir)minhook;$(VC_LibraryPath_x86);$(WindowsSDK_LibraryPath_x86);$(LibraryPath)</LibraryPath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath)</IncludePath>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_USRDLL;Horion_EXPORTS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <WarningLevel>Level3</WarningLevel>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <Optimization>Disabled</Optimization>
+    </ClCompile>
+    <Link>
+      <TargetMachine>MachineX86</TargetMachine>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <AssemblyDebug>true</AssemblyDebug>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;Horion_EXPORTS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <WarningLevel>Level3</WarningLevel>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <TargetMachine>MachineX86</TargetMachine>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='BetaConf|Win32'">
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;Horion_EXPORTS;WIN32_LEAN_AND_MEAN;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <WarningLevel>Level3</WarningLevel>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <TargetMachine>MachineX86</TargetMachine>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Platform)'=='Win32'">
+    <ClCompile>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(ProjectDir)minhook\MinHook.x86.lib;runtimeobject.lib;ole32.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(Platform)'=='Win32'">
+    <ClCompile Include="Horion\Win32\BuildCommands.cpp" />
+    <ClCompile Include="Horion\Win32\Clipboard.cpp" />
+    <ClCompile Include="Horion\Win32\ClickGui.cpp" />
+    <ClCompile Include="Horion\Win32\Combat.cpp" />
+    <ClCompile Include="Horion\Win32\NativeCombat.cpp" />
+    <ClCompile Include="Horion\Win32\NativeMisc.cpp" />
+    <ClCompile Include="Horion\Win32\NativeModManager.cpp" />
+    <ClCompile Include="Horion\Win32\Compass.cpp" />
+    <ClCompile Include="Horion\Win32\Construction.cpp">
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="Horion\Win32\CursorLimitBridge.cpp" />
+    <ClCompile Include="Horion\Win32\Diagnostics.cpp" />
+    <ClCompile Include="Horion\Win32\Settings.cpp" />
+    <ClCompile Include="Horion\Win32\SchematicImport.cpp">
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="Horion\Schematic\blocks.cpp;Horion\Schematic\convert.cpp;Horion\Schematic\i18n.cpp;Horion\Schematic\inflate.cpp;Horion\Schematic\nbt.cpp;Horion\Schematic\schematic.cpp">
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <ObjectFileName>$(IntDir)stc_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Horion\Win32\GameHooks.cpp" />
+    <ClCompile Include="Horion\Win32\HookLifetime.cpp" />
+    <ClCompile Include="Horion\Win32\Hud.cpp" />
+    <ClCompile Include="Horion\Win32\ItemNbt.cpp" />
+    <ClCompile Include="Horion\Win32\ItemSnbt.cpp" />
+    <ClCompile Include="Horion\Win32\Movement.cpp" />
+    <ClCompile Include="Horion\Win32\NativeMovement.cpp" />
+    <ClCompile Include="Horion\Win32\NativePlayerTools.cpp" />
+    <ClCompile Include="Horion\Win32\PlayerTools.cpp" />
+    <ClCompile Include="Horion\Win32\NativeWorldTools.cpp" />
+    <ClCompile Include="Horion\Win32\NativeVisual.cpp" />
+    <ClCompile Include="Horion\Win32\Visual.cpp" />
+    <ClCompile Include="Horion\Win32\Waypoints.cpp" />
+    <ClCompile Include="Horion\Win32\WorldTools.cpp" />
+    <ClInclude Include="Memory\MinHook.h" />
+    <ClInclude Include="Horion\Win32\BuildCommands.h" />
+    <ClInclude Include="Horion\Win32\Clipboard.h" />
+    <ClInclude Include="Horion\Win32\DesktopClipboard.h" />
+    <ClInclude Include="Horion\Win32\ClickGui.h" />
+    <ClInclude Include="Horion\Win32\Combat.h" />
+    <ClInclude Include="Horion\Win32\MiscTools.h" />
+    <ClInclude Include="Horion\Win32\NativeCombat.h" />
+    <ClInclude Include="Horion\Win32\NativeMisc.h" />
+    <ClInclude Include="Horion\Win32\NativeModManager.h" />
+    <ClInclude Include="Horion\Win32\ModManager.h" />
+    <ClInclude Include="Horion\Win32\Keybinds.h" />
+    <ClInclude Include="Horion\Win32\Compass.h" />
+    <ClInclude Include="Horion\Win32\Construction.h" />
+    <ClInclude Include="Horion\Win32\CursorLimitBridge.h" />
+    <ClInclude Include="Horion\Win32\Diagnostics.h" />
+    <ClInclude Include="Horion\Win32\Settings.h" />
+    <ClInclude Include="Horion\Win32\SchematicImport.h" />
+    <ClInclude Include="Horion\Win32\GameProfile.h" />
+    <ClInclude Include="Horion\Win32\HookLifetime.h" />
+    <ClInclude Include="Horion\Win32\Hud.h" />
+    <ClInclude Include="Horion\Win32\ItemNbt.h" />
+    <ClInclude Include="Horion\Win32\ItemSnbt.h" />
+    <ClInclude Include="Horion\Win32\LocalView.h" />
+    <ClInclude Include="Horion\Win32\Movement.h" />
+    <ClInclude Include="Horion\Win32\NativeMovement.h" />
+    <ClInclude Include="Horion\Win32\NativePlayerTools.h" />
+    <ClInclude Include="Horion\Win32\PlayerTools.h" />
+    <ClInclude Include="Horion\Win32\NativeAbi.h" />
+    <ClInclude Include="Horion\Win32\NativeTypes.h" />
+    <ClInclude Include="Horion\Win32\NativeWorldTools.h" />
+    <ClInclude Include="Horion\Win32\NativeVisual.h" />
+    <ClInclude Include="Horion\Win32\Visual.h" />
+    <ClInclude Include="Horion\Win32\WorldTools.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="EnsureMinHookWin32" BeforeTargets="PrepareForBuild" Condition="'$(Platform)'=='Win32'">
+    <Error Condition="!Exists('$(ProjectDir)minhook\MinHook.x86.lib')" Text="Missing minhook\MinHook.x86.lib. See minhook\README.md." />
+  </Target>
+</Project>

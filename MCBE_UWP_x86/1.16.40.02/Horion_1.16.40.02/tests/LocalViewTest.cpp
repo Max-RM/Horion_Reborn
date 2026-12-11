@@ -1,10 +1,10 @@
-#include "../Source/Win32/LocalView.h"
+#include "../Horion/Win32/LocalView.h"
 
 #include <cstdlib>
 #include <iostream>
 #include <limits>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 

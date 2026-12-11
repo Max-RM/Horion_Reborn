@@ -1,4 +1,4 @@
-#include "../Source/Win32/ClickGui.h"
+#include "../Horion/Win32/Visual.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <limits>
 #include <utility>
 
-using namespace BuildHelper::Win32;
+using namespace Horion::Win32;
 
 namespace {
 
@@ -42,13 +42,17 @@ void check(bool condition, const char* description) {
 
 int main() {
 	CompassSettings settings;
+	const BuildContext world{nullptr, nullptr, 0, {0, 64, 0}};
+	const auto draw = [&](TestCanvas& canvas, float width, float height, float yaw) {
+		return drawCompass(canvas, settings, width, height, yaw, world, {});
+	};
 	TestCanvas empty;
-	check(!drawCompass(empty, settings, 480.f, 252.f, 0.f) && empty.labels.empty() && empty.marks.empty(),
+	check(!draw(empty, 480.f, 252.f, 0.f) && empty.labels.empty() && empty.marks.empty(),
 	      "Don't draw until Compass is enabled");
 	settings.enabled = true;
 	for (const auto& [yaw, axis] : {std::pair<float, std::string_view>{0.f, "Z+"}, {90.f, "X-"}, {-90.f, "X+"}, {180.f, "Z-"}}) {
 		TestCanvas canvas;
-		check(drawCompass(canvas, settings, 480.f, 252.f, yaw), "Draw the compass for a valid local yaw");
+		check(draw(canvas, 480.f, 252.f, yaw), "Draw the compass for a valid local yaw");
 		const auto* label = canvas.find(axis);
 		check(label && label->center == 240.f && label->y < 44.f && label->opacity == settings.opacity,
 		      "Put the axis faced by the player at the top center");
@@ -56,19 +60,19 @@ int main() {
 
 	settings.range = 135;
 	TestCanvas facingSouth;
-	drawCompass(facingSouth, settings, 480.f, 252.f, 0.f);
+	draw(facingSouth, 480.f, 252.f, 0.f);
 	const auto* east = facingSouth.find("X+");
 	const auto* west = facingSouth.find("X-");
 	check(east && west && east->center < 240.f && west->center > 240.f, "Keep left and right correct while looking south");
 	TestCanvas turned;
-	drawCompass(turned, settings, 480.f, 252.f, .5f);
+	draw(turned, 480.f, 252.f, .5f);
 	const auto* south = turned.find("Z+");
 	check(south && south->center == 239.5f, "Scroll continuously for fractional yaw changes");
 
 	settings.range = 180;
 	TestCanvas north1, north2;
-	drawCompass(north1, settings, 480.f, 252.f, 179.75f);
-	drawCompass(north2, settings, 480.f, 252.f, -180.25f);
+	draw(north1, 480.f, 252.f, 179.75f);
+	draw(north2, 480.f, 252.f, -180.25f);
 	const auto* a = north1.find("Z-");
 	const auto* b = north2.find("Z-");
 	const auto* zero = north1.find("0");
@@ -77,7 +81,7 @@ int main() {
 	      "Avoid duplicate bearings at the edge of the widest strip");
 
 	TestCanvas narrow;
-	drawCompass(narrow, settings, 96.f, 120.f, 0.f);
+	draw(narrow, 96.f, 120.f, 0.f);
 	check(narrow.find("Z+") && !narrow.find("X+Z+"), "Keep the main axes legible in a narrow viewport");
 	for (const auto& label : narrow.labels)
 		check(label.center - label.width / 2.f >= 0.f && label.center + label.width / 2.f <= 96.f &&
@@ -87,10 +91,23 @@ int main() {
 		      "Fit all compass marks on screen");
 	settings.useXZ = false;
 	TestCanvas cardinal;
-	drawCompass(cardinal, settings, 480.f, 252.f, 0.f);
+	draw(cardinal, 480.f, 252.f, 0.f);
 	check(cardinal.find("S") && !cardinal.find("Z+"), "Allow cardinal letters instead of X/Z labels");
 
-	check(!drawCompass(empty, settings, 480.f, 252.f, std::numeric_limits<float>::quiet_NaN()) &&
-	      !drawCompass(empty, settings, 480.f, 40.f, 0.f) && empty.labels.empty() && empty.marks.empty(),
+	check(!draw(empty, 480.f, 252.f, std::numeric_limits<float>::quiet_NaN()) &&
+	      !draw(empty, 480.f, 40.f, 0.f) && empty.labels.empty() && empty.marks.empty(),
 	      "Ignore an invalid yaw or viewport that cannot fit the compass");
+
+	settings.range = 90;
+	TestCanvas markers;
+	const std::vector<Waypoint> points{{"House", {0, 65, -4}, 0}, {"Mine", {0, 62, -10}, 0},
+	                                  {"Behind", {0, 64, 4}, 0}, {"Nether", {0, 64, -4}, 1}};
+	drawCompass(markers, settings, 480.f, 252.f, -180.25f, world, points);
+	const auto house = markers.find("House"), mine = markers.find("Mine");
+	check(house && mine && house->center == 240.25f && mine->center == house->center && mine->y > house->y &&
+	      !markers.find("Behind") && !markers.find("Nether"), "Wrap waypoint bearings and stack labels in the current dimension");
+	settings.showWaypoints = false;
+	TestCanvas hiddenMarkers;
+	drawCompass(hiddenMarkers, settings, 480.f, 252.f, 180.f, world, points);
+	check(!hiddenMarkers.find("House") && hiddenMarkers.find("N"), "Show Waypoints hides markers without hiding the compass");
 }

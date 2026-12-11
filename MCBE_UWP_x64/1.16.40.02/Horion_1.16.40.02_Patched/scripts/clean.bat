@@ -24,6 +24,8 @@ if exist "%ROOT%\.vs" rmdir /s /q "%ROOT%\.vs"
 if exist "%ROOT%\ipch" rmdir /s /q "%ROOT%\ipch"
 if exist "%ROOT%\out" rmdir /s /q "%ROOT%\out"
 if exist "%ROOT%\build" rmdir /s /q "%ROOT%\build"
+rem MSBuild intermediate directory of the standalone Win32 projects (Horion.vcxproj).
+if exist "%ROOT%\obj" rmdir /s /q "%ROOT%\obj"
 if exist "%ROOT%\cmake-build-win32" rmdir /s /q "%ROOT%\cmake-build-win32"
 if exist "%ROOT%\cmake-build-x64" rmdir /s /q "%ROOT%\cmake-build-x64"
 if exist "%ROOT%\CMakeCache.txt" del /f /q "%ROOT%\CMakeCache.txt" 2>nul
