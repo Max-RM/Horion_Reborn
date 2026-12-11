@@ -495,3 +495,6 @@ MigrationBackup/
 .ionide/
 
 # End of https://www.toptal.com/developers/gitignore/api/cmake,clion+all,visualstudio,c++
+
+# Packaging output (scripts/pack.bat)
+/dist/

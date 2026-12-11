@@ -332,3 +332,6 @@ ASALocalRun/
 
 # CMake
 /out/build/x64-Debug
+
+# Packaging output (scripts/pack.bat)
+/dist/
